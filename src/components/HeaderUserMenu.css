@@ -1,0 +1,117 @@
+.user-menu {
+  position: relative;
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  background: transparent;
+  border: none;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary, #0c0d0e);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.user-dropdown {
+  position: fixed;
+  top: calc(var(--navbar-h, 60px) + 8px);
+  right: 24px;
+  min-width: 240px;
+  background: var(--shared-bg-card, #fff);
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border, #e2e8f0);
+  z-index: 1001;
+  overflow: hidden;
+}
+
+.dropdown-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-page, #f0f4fb);
+}
+
+.header-label {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+  margin: 0 0 4px;
+}
+
+.header-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #000);
+  margin: 0 0 4px;
+}
+
+.header-email {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+  margin: 0;
+}
+
+.dropdown-menu {
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.btn-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text-primary, #000);
+  cursor: pointer;
+  transition: background-color 0.2s;
+  text-align: left;
+}
+
+.btn-item svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.btn-item:hover {
+  background-color: var(--bg-page, #f0f4fb);
+}
+
+.item-pwd svg {
+  color: var(--primary, #2563eb);
+}
+
+.item-logout {
+  color: #ef4444;
+}
+
+.item-logout svg {
+  color: #ef4444;
+}
+
+.menu-divider {
+  height: 1px;
+  background-color: var(--border, #e2e8f0);
+  margin: 8px 0;
+}

@@ -1,0 +1,54 @@
+/**
+ * Element Plus 分页组件统一样式
+ * 适用于所有子应用的分页展示
+ */
+
+/* 分页按钮基础高度 */
+[class*="-subapp-active"] .el-pagination {
+  --el-pagination-button-height: 28px;
+}
+
+/* 圆角统一 */
+[class*="-subapp-active"] .el-pagination .el-pager li,
+[class*="-subapp-active"] .el-pagination .btn-prev,
+[class*="-subapp-active"] .el-pagination .btn-next {
+  border-radius: 4px !important;
+}
+
+/* 当前页：仅蓝色文字（无蓝底块） */
+[class*="-subapp-active"] .el-pagination .el-pager li.is-active {
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+/* 兼容 ElementUI（active 类名不同） */
+[class*="-subapp-active"] .el-pagination .el-pager li.active {
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+[class*="-subapp-active"] .el-pagination.is-background .el-pager li.is-active,
+[class*="-subapp-active"] .el-pagination.is-background .el-pager li.active {
+  background-color: transparent !important;
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+[class*="-subapp-active"] .el-pagination.is-background .el-pager li.is-active:hover,
+[class*="-subapp-active"] .el-pagination.is-background .el-pager li.active:hover {
+  background-color: transparent !important;
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+/* 非当前页 hover */
+[class*="-subapp-active"] .el-pagination.is-background .el-pager li:not(.is-active):hover {
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+[class*="-subapp-active"] .el-pagination .btn-prev:hover,
+[class*="-subapp-active"] .el-pagination .btn-next:hover {
+  color: var(--shared-primary, #2563eb) !important;
+}
+
+/* page-size / jumper 等输入框圆角也统一 */
+[class*="-subapp-active"] .el-pagination :is(.el-input__wrapper, .el-select__wrapper) {
+  border-radius: 4px !important;
+}
+

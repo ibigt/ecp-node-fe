@@ -1,0 +1,32 @@
+/**
+ * 主应用共享样式 - 统一导出
+ * 为所有子应用提供统一的 Element Plus 组件样式覆盖
+ */
+
+/* 导入设计令牌 */
+@import './design-tokens.css';
+
+/* 导入 base（reset + font，尽量靠前） */
+@import './base.css';
+
+/* 导入 common（壳层/基础样式） */
+@import './common.css';
+
+/* 导入组件样式 */
+@import './element-table.css';
+@import './element-button.css';
+@import './element-dialog.css';
+@import './element-form.css';
+@import './element-select.css';
+@import './element-breadcrumb.css';
+@import './element-menu.css';
+@import './element-pagination.css';
+@import './element-tab.css';
+@import './element-tag.css';
+@import './app-dialog.css';
+
+/* 边缘节点页面扩展（与用户管理 ms-page 一致） */
+@import '../../views/edgeNode/styles/edge-page.scss';
+
+/* 深色主题覆盖（置于末尾以覆盖上方硬编码色值） */
+@import './theme-dark.css';

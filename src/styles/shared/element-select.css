@@ -1,0 +1,24 @@
+/**
+ * Element Select 统一样式
+ * 适用于所有子应用的下拉选择器展示
+ */
+
+/* Element Plus：select 聚焦边框通过 box-shadow 表现 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .el-select__wrapper.is-focused,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .el-select.is-focused .el-select__wrapper,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .el-select__wrapper:focus-within {
+  box-shadow: 0 0 0 1px var(--shared-primary, #005DE8) inset !important;
+  border-color: var(--shared-primary, #005DE8) !important;
+}
+
+/* ElementUI：select 聚焦时通常加在外层 .el-input.is-focus 上 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .el-select .el-input.is-focus .el-input__inner,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .el-select .el-input__inner:focus {
+  border-color: var(--shared-primary, #005DE8) !important;
+}
+
+/* 仅覆盖下拉中“已选中项”文字色 */
+.el-select-dropdown__item.selected,
+.el-select-dropdown__item.is-selected {
+  color: var(--shared-primary, #005DE8) !important;
+}

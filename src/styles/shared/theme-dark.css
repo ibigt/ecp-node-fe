@@ -1,0 +1,267 @@
+﻿/**
+ * 娣辫壊涓婚鍙橀噺涓庤鐩栨牱寮?
+ * 閫氳繃 html.dark 鍒囨崲锛屼笌 Element Plus 鏆楄壊妯″紡涓€鑷?
+ */
+
+html.dark {
+  color-scheme: dark;
+
+  /* 璁捐浠ょ墝 */
+  --shared-primary-light: rgba(0, 93, 232, 0.15);
+  --shared-text-primary: #e5eaf3;
+  --shared-text-secondary: #a3a6ad;
+  --shared-text-muted: #cfd3dc;
+  --shared-bg-page: #0f1117;
+  --shared-bg-card: #1a1d24;
+  --shared-bg-hover: #252932;
+  --shared-bg-disabled: #1f2229;
+  --shared-border-base: #363637;
+  --shared-border-light: #2b2b2c;
+  --shared-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shared-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shared-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.45);
+
+  /* 甯冨眬鍙橀噺锛圡ainLayout锛?*/
+  --cp-primary-light: rgba(37, 99, 235, 0.15);
+  --primary-lighter: rgba(37, 99, 235, 0.15);
+  --cp-text: #e5eaf3;
+  --cp-text-muted: #94a3b8;
+  --text-primary: #e5eaf3;
+  --text-secondary: #cfd3dc;
+  --text-muted: #8d9095;
+  --cp-border: #363637;
+  --border: #363637;
+  --cp-bg-page: #0f1117;
+  --bg-page: #151922;
+  --cp-bg-sidebar: #151922;
+  --cp-bg-navbar: #151922;
+
+  /* 渚ф爮鑿滃崟 */
+  --sidebar-menu-text: #e5eaf3;
+  --sidebar-menu-group-text: #8d9095;
+  --sidebar-menu-primary-light: rgba(0, 93, 232, 0.15);
+  --sidebar-menu-active-border: var(--shared-primary);
+  --sidebar-menu-active-text: #ffffff;
+  --sidebar-menu-active-bg: rgba(0, 93, 232, 0.22);
+
+  /* 澹冲眰渚ф爮 */
+  --app-sidebar-bg: #151922;
+}
+
+/* body 绾у瓙搴旂敤婵€娲绘椂鍚屾渚ф爮鍙橀噺锛堣鐩?element-menu 鏃у啓娉曢仐鐣欑殑浼樺厛绾ч棶棰橈級 */
+html.dark :where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) {
+  --sidebar-menu-text: #e5eaf3;
+  --sidebar-menu-group-text: #8d9095;
+  --sidebar-menu-active-text: #ffffff;
+  --sidebar-menu-active-bg: rgba(0, 93, 232, 0.22);
+  --app-sidebar-bg: #151922;
+  --cp-bg-sidebar: #151922;
+  --cp-bg-navbar: #151922;
+}
+
+/* ==================== 澹冲眰涓庡唴瀹瑰尯 ==================== */
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  :is(.mc-main, .ac-main, .sys-main, .pool-main, .cp-main) {
+  background: #0f1117;
+}
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-content-shell {
+  background: #1a1d24;
+  border-left: 1px solid var(--shared-border-base);
+  border-top: 1px solid var(--shared-border-base);
+}
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .ms-page {
+  background: #1a1d24;
+}
+
+html.dark [class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar-thumb {
+  background: #4c4d4f;
+}
+
+html.dark [class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar-thumb:hover {
+  background: #636466;
+}
+
+/* ==================== 闈㈠寘灞?==================== */
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb-row {
+  background: #1a1d24 !important;
+  border-bottom-color: var(--shared-border-base) !important;
+}
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb .el-breadcrumb__item .el-breadcrumb__inner,
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb .el-breadcrumb__item .el-breadcrumb__inner.is-link {
+  color: var(--shared-text-secondary) !important;
+}
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb .el-breadcrumb__item:last-child .el-breadcrumb__inner,
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb .el-breadcrumb__item:last-child .el-breadcrumb__inner.is-link {
+  color: var(--shared-text-primary) !important;
+}
+
+html.dark :is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .mc-breadcrumb .el-breadcrumb__separator {
+  color: #636466;
+}
+
+/* ==================== 琛ㄦ牸 ==================== */
+
+html.dark [class*="-subapp-active"] .el-table__header-wrapper th.el-table__cell {
+  background-color: #252932 !important;
+  color: #e5eaf3;
+  border-bottom-color: var(--shared-border-base) !important;
+}
+
+html.dark [class*="-subapp-active"] .el-table__body-wrapper .el-table__body tr {
+  background-color: #1a1d24;
+}
+
+html.dark [class*="-subapp-active"] .el-table__body td.el-table__cell {
+  color: #cfd3dc;
+  border-bottom-color: var(--shared-border-base) !important;
+}
+
+html.dark [class*="-subapp-active"] .el-table__body tr:hover > td.el-table__cell {
+  background-color: #252932 !important;
+}
+
+html.dark [class*="-subapp-active"] .el-table__empty-block,
+html.dark [class*="-subapp-active"] .el-table__fixed .el-table__fixed-body-wrapper {
+  background-color: #1a1d24;
+}
+
+html.dark [class*="-subapp-active"] .el-table--border .el-table__cell {
+  border-right-color: var(--shared-border-base);
+}
+
+html.dark [class*="-subapp-active"] .el-table--border::after,
+html.dark [class*="-subapp-active"] .el-table--border::before,
+html.dark [class*="-subapp-active"] .el-table__inner-wrapper::before {
+  background-color: var(--shared-border-base);
+}
+
+/* ==================== 鐢ㄦ埛鑿滃崟 ==================== */
+
+html.dark .user-dropdown {
+  background: #1a1d24;
+  border-color: var(--shared-border-base);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .dropdown-header {
+  background: #151922;
+  border-bottom-color: var(--shared-border-base);
+}
+
+html.dark .navbar-user-avatar-img {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ==================== 弹窗 / 表单 / 按钮 ==================== */
+
+html.dark .app-dialog {
+  background: var(--shared-bg-card);
+}
+
+html.dark .app-dialog__header {
+  border-bottom-color: var(--shared-border-base);
+}
+
+html.dark .app-dialog__title,
+html.dark .app-dialog__close {
+  color: var(--shared-text-primary);
+}
+
+html.dark .app-dialog__subtitle {
+  color: var(--text-muted);
+}
+
+html.dark .app-dialog__body {
+  color: var(--shared-text-secondary);
+}
+
+html.dark .app-dialog__footer {
+  border-top-color: var(--shared-border-base);
+}
+
+html.dark .app-dialog__btn--default {
+  background-color: var(--shared-bg-hover);
+  border-color: var(--shared-border-base);
+  color: var(--shared-text-secondary);
+}
+
+html.dark .app-dialog__btn--default:hover {
+  background-color: rgba(0, 93, 232, 0.12);
+  border-color: var(--shared-primary);
+  color: var(--shared-primary);
+}
+
+html.dark [class*="-subapp-active"] .el-dialog__header {
+  border-bottom-color: var(--shared-border-base);
+}
+
+html.dark [class*="-subapp-active"] .el-dialog__title,
+html.dark [class*="-subapp-active"] .el-dialog__headerbtn .el-dialog__close,
+html.dark [class*="-subapp-active"] .el-dialog__headerbtn:hover .el-dialog__close {
+  color: var(--shared-text-primary);
+}
+
+html.dark [class*="-subapp-active"] .el-dialog__body {
+  color: var(--shared-text-secondary);
+}
+
+html.dark [class*="-subapp-active"] .el-drawer__header {
+  color: var(--shared-text-primary);
+  border-bottom-color: var(--shared-border-base);
+}
+
+html.dark [class*="-subapp-active"] .el-form-item__label {
+  color: var(--shared-text-primary);
+}
+
+html.dark [class*="-subapp-active"] .el-button--default:not(.is-link):not(.is-text) {
+  background-color: var(--shared-bg-hover) !important;
+  border-color: var(--shared-border-base) !important;
+  color: var(--shared-text-secondary) !important;
+}
+
+html.dark [class*="-subapp-active"] .el-button--default:not(.is-link):not(.is-text):hover {
+  background-color: rgba(0, 93, 232, 0.12) !important;
+  border-color: var(--shared-primary) !important;
+  color: var(--shared-primary) !important;
+}
+
+html.dark [class*="-subapp-active"] .el-button.is-disabled,
+html.dark [class*="-subapp-active"] .el-button.is-disabled:hover {
+  background-color: var(--shared-bg-disabled) !important;
+  border-color: var(--shared-border-base) !important;
+  color: var(--text-muted) !important;
+}
+
+/* ==================== 閫氱敤鍗＄墖锛坢odel-card 绛夛級 ==================== */
+
+html.dark [class*="-subapp-active"] .model-card {
+  background: radial-gradient(57.74% 53.78% at 0.59% 1.5%, rgba(0, 93, 232, 0.12) 0%, var(--shared-bg-card) 100%), var(--shared-bg-card);
+  border-color: var(--shared-border-base);
+}
+
+html.dark [class*="-subapp-active"] .model-card:hover {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+html.dark [class*="-subapp-active"] .card-logo {
+  background: var(--shared-bg-hover);
+}
+
+html.dark [class*="-subapp-active"] .card-name {
+  color: var(--shared-text-primary);
+}

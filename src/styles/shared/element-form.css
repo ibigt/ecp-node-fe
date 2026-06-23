@@ -1,0 +1,24 @@
+/**
+ * Element Plus 表单组件统一样式
+ * 适用于所有子应用的表单展示
+ */
+
+[class*="-subapp-active"] .el-form-item__label {
+  color: #1a2233;
+}
+
+/* 输入框：聚焦边框统一为主色 */
+/* Element Plus：边框通过 box-shadow 表现 */
+[class*="-subapp-active"] .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--shared-primary, #005DE8) inset !important;
+}
+
+/* Element Plus：textarea */
+[class*="-subapp-active"] .el-textarea__inner:focus {
+  border-color: var(--shared-primary, #005DE8) !important;
+}
+
+/* ElementUI/兼容场景：input/select 使用 border-color */
+[class*="-subapp-active"] :is(.el-input__inner, .el-textarea__inner):focus {
+  border-color: var(--shared-primary, #005DE8) !important;
+}

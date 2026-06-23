@@ -1,0 +1,81 @@
+/**
+ * Element Plus 表格组件统一样式
+ * 适用于所有子应用的表格展示
+ */
+
+/* 移除表格边框和阴影 */
+[class*="-subapp-active"] .el-table::before,
+[class*="-subapp-active"] .el-table::after {
+  display: none;
+}
+
+[class*="-subapp-active"] .el-table__inner-wrapper::before {
+  display: none;
+}
+
+[class*="-subapp-active"] .el-table__fixed-left,
+[class*="-subapp-active"] .el-table__fixed-right,
+[class*="-subapp-active"] .el-table__fixed {
+  box-shadow: none !important;
+}
+
+/* 表头样式 */
+[class*="-subapp-active"] .el-table__header-wrapper th.el-table__cell {
+  background-color: #f8fafc !important;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a2233;
+  padding: 10px 0;
+  vertical-align: middle;
+  height: 48px;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+/* 表体样式 */
+[class*="-subapp-active"] .el-table__body-wrapper .el-table__body tr {
+  background-color: #ffffff;
+}
+
+[class*="-subapp-active"] .el-table__body td.el-table__cell {
+  font-size: 14px;
+  font-weight: 400;
+  color: #1e293b;
+  padding: 8px 0;
+  vertical-align: middle;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+/* 悬停效果 */
+[class*="-subapp-active"] .el-table__body tr:hover > td.el-table__cell {
+  background-color: #f8fafc !important;
+}
+
+/* 空状态样式 */
+[class*="-subapp-active"] .el-table__empty-block {
+  background-color: #ffffff;
+}
+
+/* 固定列样式 */
+[class*="-subapp-active"] .el-table__fixed .el-table__fixed-body-wrapper {
+  background-color: #ffffff;
+}
+
+/* 表格边框统一 */
+[class*="-subapp-active"] .el-table--border .el-table__cell {
+  border-right: 1px solid #e2e8f0;
+}
+
+[class*="-subapp-active"] .el-table--border::after,
+[class*="-subapp-active"] .el-table--border::before,
+[class*="-subapp-active"] .el-table__inner-wrapper::before {
+  background-color: #e2e8f0;
+}
+
+/* 展开行样式 */
+[class*="-subapp-active"] .el-table__expand-icon {
+  color: #2563eb;
+}
+
+[class*="-subapp-active"] .el-table__expand-icon:hover {
+  color: #1d4ed8;
+}

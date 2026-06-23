@@ -1,0 +1,250 @@
+/**
+ * Element Plus 侧栏菜单（el-menu）统一样式
+ * 适用于各子应用左侧导航栏（配合 .sidebar-el-menu 使用）
+ *
+ * 约定：
+ * - 菜单容器：.sidebar-menus-container（可滚动）
+ * - 菜单本体：.sidebar-el-menu（el-menu 上的 class）
+ */
+
+/* 侧边栏内部容器：只让菜单容器滚动，滚动条隐藏 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-menus-container {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-menus-container::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* el-menu 基础 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu {
+  border-right: none !important;
+  background: transparent !important;
+  width: 100% !important;
+  /* padding: 8px 10px; */
+  text-align: left;
+}
+
+/* 一级菜单项 / 子菜单标题（基础样式） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title {
+  position: relative;
+  height: var(--sidebar-menu-item-h);
+  display: flex;
+  align-items: center;
+  line-height: 1;
+  border-radius: 8px;
+  margin-top: 0;
+  border-left: 3px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sidebar-menu-text) !important;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+/* 展开态：文案与图标靠左（折叠窄栏仍居中，便于只显示图标） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .sidebar-el-menu:not(.el-menu--collapse)
+  .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .sidebar-el-menu:not(.el-menu--collapse)
+  .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  .sidebar-el-menu:not(.el-menu--collapse)
+  .sidebar-menu-group-title {
+  justify-content: flex-start;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu.el-menu--collapse > .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .app-sidebar.is-collapsed .sidebar-el-menu > .el-menu-item {
+  justify-content: center;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* 不可点击的一级分组标题：置灰（与子项可点击态区分） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title {
+  color: var(--sidebar-menu-group-text) !important;
+  cursor: default;
+  font-weight: 500;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title span {
+  color: var(--sidebar-menu-group-text) !important;
+}
+
+/* 一级菜单按钮整体向右挪一点（含不可折叠分组标题） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title {
+  padding-left: 12px !important;
+  padding-right: 20px !important;
+  box-sizing: border-box;
+}
+
+/* 永久展开模式：一级分组标题与 Element 默认内边距对齐 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title {
+  /* 由上方统一 padding 规则控制 */
+}
+
+/* 一级菜单项之间间距 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-menu-item + .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-menu-item + .el-sub-menu > .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-menu-item + .sidebar-menu-group > .sidebar-menu-group-title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-sub-menu + .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-sub-menu + .el-sub-menu > .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .el-sub-menu + .sidebar-menu-group > .sidebar-menu-group-title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .sidebar-menu-group + .el-menu-item,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .sidebar-menu-group + .el-sub-menu > .el-sub-menu__title,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu > .sidebar-menu-group + .sidebar-menu-group > .sidebar-menu-group-title {
+  margin-top: 14px;
+}
+
+/* 确保 title/label 不被 el-menu props 的 text-color 干扰（分组标题见上方 .sidebar-menu-group-title） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item span,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title span {
+  color: var(--sidebar-menu-text) !important;
+}
+
+
+/* hover */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title:hover {
+  background: var(--sidebar-menu-active-bg) !important;
+}
+
+/* 不可点击的一级分组标题：hover 不显示变化 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group-title:hover {
+  background: transparent !important;
+}
+
+/* 左侧菜单：隐藏子菜单展开/收起箭头（下拉按钮） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__icon-arrow {
+  display: none !important;
+}
+
+/* active */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active {
+  background: var(--sidebar-menu-active-bg) !important;
+  border-radius: 4px !important;
+  color: var(--sidebar-menu-active-text) !important;
+  font-weight: 700;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active span {
+  color: var(--sidebar-menu-active-text) !important;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover span {
+  color: var(--sidebar-menu-text) !important;
+}
+
+/* 二级菜单缩进与高度（与一级同左内边距，图标+文案与一级对齐） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu .el-menu-item {
+  height: var(--sidebar-menu-subitem-h);
+  width: 100%;
+  margin-left: 0;
+  padding-left: 12px !important;
+  border-radius: 6px;
+  margin-top: 0;
+}
+
+/* 永久展开模式：二级菜单缩进与高度 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group .el-menu-item {
+  height: var(--sidebar-menu-subitem-h);
+  width: 100%;
+  margin-left: 0;
+  padding-left: 12px !important;
+  border-radius: 6px;
+  margin-top: 0;
+}
+
+/* 永久展开模式：分组标题与其第一个二级菜单项之间间距 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group > .el-menu-item:first-child {
+  margin-top: 8px;
+}
+
+/* 二级菜单项之间间距 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu .el-menu .el-menu-item + .el-menu-item {
+  margin-top: 4px;
+}
+
+/* 永久展开模式：二级菜单项之间间距 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .sidebar-menu-group .el-menu-item + .el-menu-item {
+  margin-top: 4px;
+}
+
+/* 一级菜单标题与其第一个二级菜单项之间间距 */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu .el-menu > .el-menu-item:first-child {
+  margin-top: 8px;
+}
+
+/* 图标（sysManager/poolManager 的 el-icon + svg） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .menu-icon {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  visibility: visible !important;
+  opacity: 1 !important;
+  color: var(--sidebar-menu-text) !important;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .menu-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .nav-icon-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .nav-icon-svg path,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .nav-icon-svg rect,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .nav-icon-svg circle,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .nav-icon-svg ellipse {
+  stroke: var(--sidebar-menu-text) !important;
+}
+
+/* 图标联动：hover 不变色（按设计稿） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover .menu-icon,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover .menu-icon {
+  color: var(--sidebar-menu-text) !important;
+}
+
+/* 图标联动：active 变黑（按设计稿） */
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active .menu-icon {
+  color: var(--sidebar-menu-active-text) !important;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover .nav-icon-svg path,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover .nav-icon-svg rect,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover .nav-icon-svg circle,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item:hover .nav-icon-svg ellipse,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover .nav-icon-svg path,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover .nav-icon-svg rect,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover .nav-icon-svg circle,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-sub-menu__title:hover .nav-icon-svg ellipse {
+  stroke: var(--sidebar-menu-text) !important;
+}
+
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active .nav-icon-svg path,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active .nav-icon-svg rect,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active .nav-icon-svg circle,
+:where([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .sidebar-el-menu .el-menu-item.is-active .nav-icon-svg ellipse {
+  stroke: var(--sidebar-menu-active-text) !important;
+}
+

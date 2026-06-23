@@ -1,0 +1,23 @@
+/* ==================== Element Plus Tag 自定义样式 ==================== */
+.el-tag {
+    border-radius: 2px !important;
+}
+.el-tag.el-tag--primary {
+    color: var(--shared-primary);
+    border-color: var(--shared-primary);
+}
+
+.el-tag.el-tag--success {
+    color: var(--shared-success);
+    border-color: var(--shared-success);
+}
+
+.el-tag.el-tag--warning {
+    color: var(--shared-warning);
+    border-color: var(--shared-warning);
+}
+
+.el-tag.el-tag--info {
+    color: var(--shared-gray);
+    border-color: var(--shared-gray);
+}

@@ -1,0 +1,44 @@
+/**
+ * Element Plus 面包屑（el-breadcrumb）统一样式
+ * 约定：所有子应用都使用 `.mc-breadcrumb-row` + `.mc-breadcrumb`
+ */
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 20px;
+  background: #fff !important;
+  border-bottom: 1px solid #E6E8EE !important;
+  flex-shrink: 0;
+  box-shadow: none;
+  line-height: normal;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb {
+  flex: 1;
+  min-width: 0;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb .el-breadcrumb__item .el-breadcrumb__inner,
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb .el-breadcrumb__item .el-breadcrumb__inner.is-link {
+  font-weight: bold !important;
+  font-size: 16px !important;
+  color: #7B7C80 !important;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb .el-breadcrumb__item:last-child .el-breadcrumb__inner,
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb .el-breadcrumb__item:last-child .el-breadcrumb__inner.is-link {
+  color: #000000 !important;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb .el-breadcrumb__separator {
+  color: #cbd5e1;
+  margin: 0 8px;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-breadcrumb-back {
+  margin-left: 12px;
+  flex-shrink: 0;
+}

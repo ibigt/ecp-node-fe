@@ -1,0 +1,27 @@
+{
+  "name": "zhiqi-cloud-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "边缘智算平台 - 独立前端项目",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "axios": "^1.14.0",
+    "echarts": "^6.1.0",
+    "element-plus": "^2.13.6",
+    "node-forge": "^1.4.0",
+    "vue": "^3.4.21",
+    "vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node-forge": "^1.3.14",
+    "@vitejs/plugin-vue": "^5.0.4",
+    "less": "^4.6.4",
+    "sass": "^1.98.0",
+    "vite": "^5.1.4"
+  }
+}

@@ -1,0 +1,175 @@
+/**
+ * 子应用通用 Common（壳层/基础样式）
+ * 仅在子应用激活时生效，避免污染主应用壳
+ */
+
+/* =========================
+ * 左侧侧栏容器（壳层）
+ * 不依赖 Element Plus
+ * ========================= */
+[class*="-subapp-active"] {
+    --app-sidebar-w: 208px;
+    --app-sidebar-bg: var(--cp-bg-sidebar, #f0f2fc);
+    --app-sidebar-shadow: none;
+}
+
+/* 侧栏容器（默认展开态），避免覆盖 modelCenter 折叠态 */
+[class*="-subapp-active"] .app-sidebar:not(.is-collapsed) {
+    width: var(--app-sidebar-w);
+    flex-shrink: 0;
+    background: var(--app-sidebar-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* 防止自身出现无关滚动条 */
+    border-right: none;
+    box-shadow: var(--app-sidebar-shadow);
+    align-self: stretch;
+    padding: 4px 20px;
+}
+
+/* ==================== 状态文字样式 ==================== */
+.opt-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #9099A6;
+}
+
+.opt-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #94a3b8;
+}
+
+/* 状态文字颜色 - 跟随点的颜色 */
+.opt-status--running {
+    color: var(--shared-primary);
+
+    .opt-status-dot {
+        background: var(--shared-primary);
+    }
+}
+
+.opt-status--completed,
+.opt-status--success {
+    color: var(--shared-success);
+
+    .opt-status-dot {
+        background: var(--shared-success);
+    }
+}
+
+.opt-status--failed {
+    color: var(--shared-danger);
+
+    .opt-status-dot {
+        background: var(--shared-danger);
+    }
+}
+
+.opt-status--queued,
+.opt-status--created,
+.opt-status--pending {
+    color: #9099A6;
+
+    .opt-status-dot {
+        background: #9099A6;
+    }
+}
+
+.opt-status--stopped {
+    color: var(--shared-warning);
+
+    .opt-status-dot {
+        background: var(--shared-warning);
+    }
+}
+
+/* =========================
+ * 右侧主内容：灰底留白 + 白卡片（面包屑与页面一体）
+ * ========================= */
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root)
+  :is(.mc-main, .ac-main, .sys-main, .pool-main, .cp-main) {
+    background: #f0f2f5;
+    /* 仅右侧/底部露出灰底，顶与左与改前一致贴边，白区可视尺寸接近原来 */
+    /* padding: 0 20px 20px 0; */
+    box-sizing: border-box;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .mc-content-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+/* =========================
+ * 右侧内容区滚动条（全局统一）
+ * ========================= */
+
+/* 所有子应用页面内容区的滚动条样式 */
+[class*="-subapp-active"] .mc-page,
+[class*="-subapp-active"] .sys-page,
+[class*="-subapp-active"] .pool-page,
+[class*="-subapp-active"] .cp-page,
+[class*="-subapp-active"] .view-overview {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* 全局美化滚动条（侧栏菜单容器除外，由 element-menu.css 单独控制） */
+[class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+[class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+[class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar-thumb {
+    background: #c8d0de;
+    border-radius: 3px;
+}
+
+[class*="-subapp-active"] *:not(.sidebar-menus-container)::-webkit-scrollbar-thumb:hover {
+    background: #a0adc2;
+}
+
+/* =========================
+ * 通用页面容器样式（ms-page）
+ * ========================= */
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .ms-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    margin: 0;
+    padding: 16px 20px;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+:is([class*="-subapp-active"], #pool-manager-root, #model-center-root, #app, #cloud-platform-root) .ms-page.ciw {
+    padding: 0;
+}
+
+/* 表格操作列：紧凑排列，与用户管理等系统页一致 */
+[class*="-subapp-active"] .action-buttons {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 12px;
+}
+
+[class*="-subapp-active"] .action-buttons .el-button + .el-button {
+    margin-left: 0 !important;
+}

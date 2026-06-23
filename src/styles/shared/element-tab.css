@@ -1,0 +1,32 @@
+/* ==================== Element Plus Tabs 自定义样式 ==================== */
+
+.el-tabs {
+    height: 40px;
+}
+
+/* 导航包装器下划线 */
+.el-tabs__nav-wrap::after {
+    height: 1px !important;
+    /*display: none;*/
+}
+
+/* 隐藏默认的活动条 */
+.el-tabs__active-bar {
+    background: var(--shared-primary) !important;
+}
+
+/* Tab 项样式 */
+.el-tabs__item:hover {
+    color: var(--shared-primary) !important;
+}
+
+.el-tabs__item.is-active {
+    color: var(--shared-primary) !important;
+    border-bottom-color: var(--shared-primary) !important;
+    font-weight: bold;
+}
+
+.el-tabs__item:focus-visible {
+    box-shadow: none !important;
+    outline: none !important;
+}

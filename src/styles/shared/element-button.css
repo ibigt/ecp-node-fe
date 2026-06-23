@@ -1,0 +1,225 @@
+/**
+ * Element Plus 按钮组件统一样式
+ * 适用于所有子应用的按钮展示
+ * 视觉规范：主色 #005DE8 / 线框次按钮见默认态
+ */
+
+/* 按钮基础样式（32px 高、14px 字重 Regular、圆角 4px） */
+[class*="-subapp-active"] .el-button {
+    border-style: solid !important;
+    border-width: 1px !important;
+    border-color: var(--el-button-border-color, var(--el-border-color, #dcdfe6)) !important;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 400;
+    transition: all 0.15s ease;
+}
+
+[class*="-subapp-active"] .el-button:focus-visible {
+    outline: none;
+}
+
+/* 默认尺寸：规范高度 32px（不与 large/small 冲突） */
+[class*="-subapp-active"] .el-button:not(.el-button--small):not(.el-button--large) {
+    min-height: 32px;
+}
+
+/* 链接按钮（is-link 类） */
+[class*="-subapp-active"] .el-button.is-link {
+    color: var(--shared-primary);
+    border-color: transparent !important;
+    background-color: transparent !important;
+    padding: 0 4px;
+    min-height: unset;
+    height: auto;
+    vertical-align: middle;
+}
+
+[class*="-subapp-active"] .el-button.is-link.el-button--small {
+    padding: 0 4px;
+    height: auto;
+    min-height: unset;
+    font-size: 14px;
+}
+
+[class*="-subapp-active"] .el-button.el-button--danger.is-link {
+    color: #ef4444;
+    border-color: transparent !important;
+    background-color: transparent !important;
+}
+
+[class*="-subapp-active"] .el-button.el-button--warning.is-link {
+    color: #f59e0b;
+    border-color: transparent !important;
+    background-color: transparent !important;
+}
+
+[class*="-subapp-active"] .el-button.is-link:hover,
+[class*="-subapp-active"] .el-button.is-link:focus {
+    border-color: transparent !important;
+    background-color: transparent !important;
+}
+
+/* 主按钮（Filled Primary） */
+[class*="-subapp-active"] .el-button--primary {
+    background-color: var(--shared-primary) !important;
+    border-color: var(--shared-primary) !important;
+    color: #ffffff;
+}
+
+[class*="-subapp-active"] .el-button--primary:hover,
+[class*="-subapp-active"] .el-button--primary:focus {
+    background-color: #4086ee !important;
+    border-color: #4086ee !important;
+    color: #ffffff;
+}
+
+[class*="-subapp-active"] .el-button--primary:active {
+    background-color: #0046ae !important;
+    border-color: #0046ae !important;
+    color: #ffffff;
+}
+
+/* 主按钮禁用 */
+[class*="-subapp-active"] .el-button--primary.is-disabled,
+[class*="-subapp-active"] .el-button--primary.is-disabled:hover,
+[class*="-subapp-active"] .el-button--primary.is-disabled:focus {
+    background-color: #99bef6 !important;
+    border-color: #99bef6 !important;
+    color: #ffffff !important;
+}
+
+/* 默认按钮（Outlined Secondary） */
+[class*="-subapp-active"] .el-button--default {
+    background-color: #ffffff !important;
+    border-color: #dcdfe6 !important;
+    color: #606266;
+}
+
+[class*="-subapp-active"] .el-button--default:hover,
+[class*="-subapp-active"] .el-button--default:focus {
+    color: var(--shared-primary) !important;
+    border-color: var(--shared-primary) !important;
+    background-color: rgba(0, 93, 232, 0.1) !important;
+}
+
+[class*="-subapp-active"] .el-button--default:active {
+    color: #0046ae !important;
+    border-color: #0046ae !important;
+    background-color: rgba(0, 70, 174, 0.1) !important;
+}
+
+[class*="-subapp-active"] .el-button--default.is-disabled,
+[class*="-subapp-active"] .el-button--default.is-disabled:hover,
+[class*="-subapp-active"] .el-button--default.is-disabled:focus {
+    border-color: #e5e8f0 !important;
+    color: #c0c4cc !important;
+    background-color: #ffffff !important;
+}
+
+/* 成功按钮 */
+[class*="-subapp-active"] .el-button--success {
+    background-color: #10b981 !important;
+    border-color: #10b981 !important;
+}
+
+[class*="-subapp-active"] .el-button--success:hover {
+    background-color: #059669 !important;
+    border-color: #059669 !important;
+}
+
+/* 警告按钮 */
+[class*="-subapp-active"] .el-button--warning {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+}
+
+[class*="-subapp-active"] .el-button--warning:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+/* 危险按钮 */
+[class*="-subapp-active"] .el-button--danger {
+    background-color: #ef4444 !important;
+    border-color: #ef4444 !important;
+}
+
+[class*="-subapp-active"] .el-button--danger:hover {
+    background-color: #dc2626 !important;
+    border-color: #dc2626 !important;
+}
+
+/*
+ * 链接按钮 hover 需放在实心按钮样式之后。
+ * link + type="primary" 同时带有 .is-link 与 .el-button--primary，
+ * 否则会继承实心主按钮 hover 的 color:#fff，在透明背景上文字不可见。
+ */
+[class*="-subapp-active"] .el-button--primary.is-link:hover,
+[class*="-subapp-active"] .el-button--primary.is-link:focus {
+    color: #4086ee !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+}
+
+[class*="-subapp-active"] .el-button.el-button--danger.is-link:hover,
+[class*="-subapp-active"] .el-button.el-button--danger.is-link:focus {
+    color: #dc2626 !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+}
+
+[class*="-subapp-active"] .el-button.el-button--warning.is-link:hover,
+[class*="-subapp-active"] .el-button.el-button--warning.is-link:focus {
+    color: #d97706 !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+}
+
+[class*="-subapp-active"] .el-button--default.is-link:hover,
+[class*="-subapp-active"] .el-button--default.is-link:focus {
+    color: var(--shared-primary) !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+}
+
+/* 文本按钮（与主色体系一致） */
+[class*="-subapp-active"] .el-button--text {
+    border-color: transparent !important;
+    background-color: transparent !important;
+    color: var(--shared-primary);
+}
+
+[class*="-subapp-active"] .el-button--text:hover,
+[class*="-subapp-active"] .el-button--text:focus {
+    background-color: transparent !important;
+    color: #4086ee !important;
+}
+
+/* 按钮组 */
+[class*="-subapp-active"] .el-button-group .el-button {
+    border-radius: 0;
+}
+
+[class*="-subapp-active"] .el-button-group .el-button:first-child {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+[class*="-subapp-active"] .el-button-group .el-button:last-child {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+/* 按钮尺寸 */
+[class*="-subapp-active"] .el-button--large {
+    height: 40px;
+    padding: 12px 20px;
+    font-size: 16px;
+}
+
+[class*="-subapp-active"] .el-button--small {
+    height: 28px;
+    padding: 6px 12px;
+    font-size: 12px;
+}

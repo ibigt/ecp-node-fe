@@ -1,0 +1,101 @@
+/**
+ * 子应用基础样式（Reset + Font）
+ * 仅在子应用激活时生效，避免污染主应用壳
+ */
+
+/* =========================
+ * Reset（初始化样式）
+ * ========================= */
+
+/* 统一 box-sizing（含伪元素） */
+[class*="-subapp-active"],
+[class*="-subapp-active"] *,
+[class*="-subapp-active"] *::before,
+[class*="-subapp-active"] *::after {
+  box-sizing: border-box;
+}
+
+/* 仅对常见结构元素做 margin/padding reset，避免破坏 Element(Plus) 组件默认节奏 */
+[class*="-subapp-active"] :is(
+  body,
+  h1, h2, h3, h4, h5, h6,
+  p,
+  blockquote,
+  pre,
+  dl, dd,
+  figure
+) {
+  margin: 0;
+  padding: 0;
+}
+
+/* =========================
+ * Font（字体）
+ * ========================= */
+
+/* 主应用字体 */
+body {
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+
+/* 所有子应用激活时的字体 */
+[class*="-subapp-active"] {
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+
+/* Element Plus 组件字体 */
+[class*="-subapp-active"] .el-button,
+[class*="-subapp-active"] .el-button *,
+[class*="-subapp-active"] .el-input,
+[class*="-subapp-active"] .el-input *,
+[class*="-subapp-active"] .el-select,
+[class*="-subapp-active"] .el-select *,
+[class*="-subapp-active"] .el-table,
+[class*="-subapp-active"] .el-table *,
+[class*="-subapp-active"] .el-pagination,
+[class*="-subapp-active"] .el-pagination *,
+[class*="-subapp-active"] .el-dialog,
+[class*="-subapp-active"] .el-dialog *,
+[class*="-subapp-active"] .el-message-box,
+[class*="-subapp-active"] .el-message-box *,
+[class*="-subapp-active"] .el-drawer,
+[class*="-subapp-active"] .el-drawer *,
+[class*="-subapp-active"] .el-form,
+[class*="-subapp-active"] .el-form *,
+[class*="-subapp-active"] .el-menu,
+[class*="-subapp-active"] .el-menu *,
+[class*="-subapp-active"] .el-tabs,
+[class*="-subapp-active"] .el-tabs *,
+[class*="-subapp-active"] .el-breadcrumb,
+[class*="-subapp-active"] .el-breadcrumb * {
+  font-family: 'Microsoft YaHei', sans-serif !important;
+}
+
+/* Element Plus 弹层字体 */
+[class*="-subapp-active"] .el-popper,
+[class*="-subapp-active"] .el-popper *,
+[class*="-subapp-active"] .el-picker__popper,
+[class*="-subapp-active"] .el-picker__popper *,
+[class*="-subapp-active"] .el-select-dropdown,
+[class*="-subapp-active"] .el-select-dropdown * {
+  font-family: 'Microsoft YaHei', sans-serif !important;
+}
+
+/* 确保所有文本元素都使用指定字体 */
+[class*="-subapp-active"] p,
+[class*="-subapp-active"] span,
+[class*="-subapp-active"] div,
+[class*="-subapp-active"] h1,
+[class*="-subapp-active"] h2,
+[class*="-subapp-active"] h3,
+[class*="-subapp-active"] h4,
+[class*="-subapp-active"] h5,
+[class*="-subapp-active"] h6,
+[class*="-subapp-active"] a,
+[class*="-subapp-active"] button,
+[class*="-subapp-active"] input,
+[class*="-subapp-active"] textarea,
+[class*="-subapp-active"] label,
+[class*="-subapp-active"] li {
+  font-family: 'Microsoft YaHei', sans-serif;
+}

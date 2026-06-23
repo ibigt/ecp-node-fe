@@ -1,0 +1,89 @@
+/**
+ * 设计令牌 - 共享的设计变量
+ * 统一管理颜色、间距、字体、圆角等设计元素
+ */
+
+:root {
+  /* 品牌色系 */
+  --shared-primary: #005DE8;
+  --shared-primary-hover: #1d4ed8;
+  --shared-primary-light: #eff6ff;
+
+  /* 状态色系 */
+  --shared-success: #0CB238;
+  --shared-warning: #F59E0B;
+  --shared-danger: #ef4444;
+  --shared-gray: #9099A6;
+
+  /* 中性色系 */
+  --shared-text-primary: #000000;
+  --shared-text-secondary: #7A7C80;
+  --shared-text-muted: #0C0D0E;
+
+  /* 背景色系 */
+  --shared-bg-page: #f0f4fb;
+  --shared-bg-card: #ffffff;
+  --shared-bg-hover: #f8fafc;
+  --shared-bg-disabled: #f5f7fa;
+
+  /* 边框 */
+  --shared-border-base: #e2e8f0;
+  --shared-border-light: #f1f5f9;
+
+  /* 圆角 */
+  --shared-radius-sm: 4px;
+  --shared-radius-md: 6px;
+  --shared-radius-lg: 8px;
+  --shared-radius-xl: 12px;
+
+  /* 间距 */
+  --shared-spacing-xs: 4px;
+  --shared-spacing-sm: 8px;
+  --shared-spacing-md: 12px;
+  --shared-spacing-lg: 16px;
+  --shared-spacing-xl: 20px;
+  --shared-spacing-2xl: 24px;
+
+  /* 字体 */
+  --shared-font-family: 'Microsoft YaHei', sans-serif;
+  --shared-font-size-sm: 12px;
+  --shared-font-size-base: 14px;
+  --shared-font-size-lg: 16px;
+  --shared-font-size-xl: 18px;
+
+  /* 阴影 */
+  --shared-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shared-shadow-md: 0 2px 8px rgba(20, 40, 80, 0.08);
+  --shared-shadow-lg: 0 4px 16px rgba(20, 40, 80, 0.12);
+
+  /* 布局壳层 */
+  --cp-sidebar-w: 200px;
+  --cp-header-h: 60px;
+  --navbar-h: 60px;
+  --cp-primary: #2563eb;
+  --primary: #2563eb;
+  --primary-lighter: #eff6ff;
+  --cp-primary-light: #eff6ff;
+  --cp-text: #26244ce0;
+  --cp-text-muted: #64748b;
+  --text-primary: #000000;
+  --text-secondary: #0c0d0e;
+  --text-muted: #94a3b8;
+  --cp-border: #e2e8f0;
+  --border: #e2e8f0;
+  --cp-bg-page: #ffffff;
+  --bg-page: #f0f4fb;
+  --cp-bg-sidebar: #f0f2fc;
+  --cp-bg-navbar: #f0f2fc;
+  --app-sidebar-bg: var(--cp-bg-sidebar);
+
+  /* 侧栏菜单 */
+  --sidebar-menu-text: var(--shared-text-primary);
+  --sidebar-menu-group-text: #94a3b8;
+  --sidebar-menu-primary-light: #eff6ff;
+  --sidebar-menu-active-border: var(--shared-primary);
+  --sidebar-menu-active-bg: rgba(0, 93, 232, 0.1);
+  --sidebar-menu-active-text: var(--shared-text-primary);
+  --sidebar-menu-item-h: 34px;
+  --sidebar-menu-subitem-h: 34px;
+}

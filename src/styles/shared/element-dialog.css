@@ -1,0 +1,163 @@
+/**
+ * Element Plus 弹窗组件统一样式
+ * 适用于所有子应用的弹窗、抽屉展示
+ *
+ * UI 规范摘要：
+ * - 标题：16px / Bold / #1A2233，标题栏高度 56px，左右内边距 24px
+ * - 关闭按钮：16×16，颜色 #1A2233
+ * - 头部分割线：1px #E2E8F0
+ * - 内容区与页脚：内边距节奏 24px（页脚右侧与确定按钮对齐 24px）
+ */
+
+/* 弹窗遮罩层 - 避开主应用导航栏 */
+[class*="-subapp-active"] .el-overlay,
+[class*="-subapp-active"] .el-overlay-dialog {
+  top: var(--navbar-h, 60px) !important;
+  height: calc(100vh - var(--navbar-h, 60px)) !important;
+}
+
+/* 弹窗容器 */
+[class*="-subapp-active"] .el-dialog {
+  padding: 0;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(20, 40, 80, 0.12);
+  max-height: calc(100vh - var(--navbar-h, 60px) - 40px);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 弹窗头部 */
+[class*="-subapp-active"] .el-dialog__header {
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  margin: 0;
+  font-size: 16px;
+}
+
+[class*="-subapp-active"] .el-dialog__title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #1a2233;
+  line-height: 56px;
+}
+
+[class*="-subapp-active"] .el-dialog__headerbtn {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+[class*="-subapp-active"] .el-dialog__headerbtn .el-dialog__close,
+[class*="-subapp-active"] .el-dialog__headerbtn:hover .el-dialog__close {
+  color: #1a2233;
+  font-size: 16px;
+}
+
+[class*="-subapp-active"] .el-dialog__headerbtn .el-dialog__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 弹窗主体 */
+[class*="-subapp-active"] .el-dialog__body {
+  padding: 24px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-y: auto;
+  max-height: calc(100vh - var(--navbar-h, 60px) - 40px - 56px - 60px);
+  flex: 1;
+  min-height: 0;
+}
+
+/* 弹窗内表单：顶对齐时，相邻表单项纵向间距 24px */
+[class*="-subapp-active"] .el-dialog__body .el-form-item {
+  /* margin-bottom: 24px; */
+}
+
+[class*="-subapp-active"] .el-dialog__body .el-form > .el-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 弹窗底部 */
+[class*="-subapp-active"] .el-dialog__footer {
+  padding: 16px 24px 24px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* 消息确认框 */
+[class*="-subapp-active"] .el-message-box {
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(20, 40, 80, 0.12);
+  padding: 0;
+}
+
+[class*="-subapp-active"] .el-message-box__header {
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  margin: 0;
+  font-size: 16px;
+}
+[class*="-subapp-active"] .el-message-box__headerbtn {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+[class*="-subapp-active"] .el-message-box__headerbtn .el-message-box__close,
+[class*="-subapp-active"] .el-message-box__headerbtn:hover .el-message-box__close {
+  color: #1a2233;
+  font-size: 16px;
+}
+
+[class*="-subapp-active"] .el-message-box__headerbtn .el-message-box__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+[class*="-subapp-active"] .el-message-box__title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #1a2233;
+  line-height: 56px;
+}
+
+[class*="-subapp-active"] .el-message-box__content {
+  padding: 24px;
+  color: #475569;
+}
+
+[class*="-subapp-active"] .el-message-box__btns {
+  padding: 16px 24px 24px;
+}
+
+[class*="-subapp-active"] .el-drawer__header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 0;
+
+  .el-drawer__title {
+    font-size: 16px;
+    font-weight: bold;
+    color: #1a2233;
+  }
+
+  .el-drawer__close-btn {
+    font-size: 16px;
+  }
+}
+
+[class*="-subapp-active"] .el-drawer__body {
+  padding: 16px 24px;
+  color: #475569;
+  font-size: 14px;
+}
