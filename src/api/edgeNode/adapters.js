@@ -1,4 +1,4 @@
-import { getZlmFlvBaseUrl } from '@/config/zlm.js'
+import { getZlmFlvBaseUrl, getZlmRtspBase } from '@/config/zlm.js'
 
 /** 边缘节点 API 字段与页面结构的互转 */
 
@@ -329,33 +329,86 @@ export function isWhepPlaybackUrl(url) {
   }
 }
 
-/** ZLM 原生 WHEP 回放（app + stream 参数，无嵌套 RTSP） */
+/** 从 ZLM 播放地址解析 app / stream（支持直连 FLV、query 包装、WHEP） */
+export function parseZlmLiveStream(playbackUri) {
+  if (!playbackUri) return null
+  try {
+    const parsed = new URL(playbackUri, 'http://localhost')
+    const pathMatch = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\.live\.flv$/i)
+    if (pathMatch) {
+      return { app: pathMatch[1], stream: pathMatch[2] }
+    }
+    const app = parsed.searchParams.get('app')
+    let stream = parsed.searchParams.get('stream')
+    if (app && stream) {
+      stream = stream.replace(/\.live\.flv$/i, '')
+      return { app, stream }
+    }
+  } catch {
+    /* fall through */
+  }
+  return null
+}
+
+/** stream 参数含 .live.flv（query 包装格式） */
+export function isZlmFlvQueryPlaybackUrl(url) {
+  if (!url) return false
+  try {
+    const parsed = new URL(url, 'http://localhost')
+    const stream = parsed.searchParams.get('stream') || ''
+    return parsed.searchParams.has('app') && /\.live\.flv$/i.test(stream)
+  } catch {
+    return /[?&]stream=[^&]*\.live\.flv/i.test(String(url))
+  }
+}
+
+/** ZLM HTTP-FLV 播放地址（直连路径或 query 包装） */
+export function isZlmHttpFlvPlaybackUrl(url) {
+  if (!url) return false
+  if (isZlmFlvQueryPlaybackUrl(url)) return true
+  try {
+    const parsed = new URL(url, 'http://localhost')
+    return /\.live\.flv$/i.test(parsed.pathname)
+  } catch {
+    return /\/[^/?#]+\.live\.flv/i.test(String(url))
+  }
+}
+
+function toBrowserZlmHttpPath(path, playbackUri) {
+  const base = getZlmFlvBaseUrl()
+  if (base) return `${base}${path}`
+  if (import.meta.env.DEV) return path
+  if (/^https?:\/\//i.test(playbackUri)) {
+    try {
+      return `${new URL(playbackUri).origin}${path}`
+    } catch {
+      /* fall through */
+    }
+  }
+  return path
+}
+
+/** ZLM 原生 WHEP 回放（app + stream，stream 不含 .live.flv） */
 export function isZlmWhepPlaybackUrl(url) {
-  if (!isWhepPlaybackUrl(url)) return false
+  if (!isWhepPlaybackUrl(url) || isZlmFlvQueryPlaybackUrl(url)) return false
   try {
     const parsed = new URL(url, 'http://localhost')
     return parsed.searchParams.has('app') && parsed.searchParams.has('stream')
   } catch {
-    return /[?&]app=/.test(url) && /[?&]stream=/.test(url)
+    return /[?&]app=/.test(url) && /[?&]stream=/.test(url) && !/[?&]stream=[^&]*\.live\.flv/i.test(url)
   }
 }
 
 /** 解析 ZLM 同源 HTTP 播放路径（开发走 /live 代理） */
 export function resolveZlmHttpPath(playbackUri, suffix) {
-  if (!isZlmWhepPlaybackUrl(playbackUri)) return ''
+  if (!isZlmWhepPlaybackUrl(playbackUri) && !isZlmFlvQueryPlaybackUrl(playbackUri)) return ''
   try {
     const parsed = new URL(playbackUri, 'http://localhost')
     const app = parsed.searchParams.get('app')
     const stream = parsed.searchParams.get('stream')
     if (!app || !stream) return ''
     const path = `/${app}/${stream}${suffix}`
-    const base = getZlmFlvBaseUrl()
-    if (base) return `${base}${path}`
-    if (import.meta.env.DEV) return path
-    if (/^https?:\/\//i.test(playbackUri)) {
-      return `${new URL(playbackUri).origin}${path}`
-    }
-    return path
+    return toBrowserZlmHttpPath(path, playbackUri)
   } catch {
     return ''
   }
@@ -363,30 +416,73 @@ export function resolveZlmHttpPath(playbackUri, suffix) {
 
 /** 从 ZLM WHEP 地址解析 HTTP-FLV 相对路径 */
 export function resolveZlmFlvUrl(playbackUri) {
+  const flv = resolveFlvPlaybackUrl(playbackUri)
+  if (!flv) return ''
+  try {
+    const parsed = new URL(flv, 'http://localhost')
+    return parsed.pathname
+  } catch {
+    return flv.startsWith('/') ? flv : `/${flv}`
+  }
+}
+
+/** 浏览器可播放的 FLV 地址 */
+export function resolveFlvPlaybackUrl(playbackUri) {
+  if (!playbackUri) return ''
+
+  if (isZlmFlvQueryPlaybackUrl(playbackUri)) {
+    try {
+      const parsed = new URL(playbackUri, 'http://localhost')
+      const app = parsed.searchParams.get('app')
+      const stream = parsed.searchParams.get('stream')
+      if (!app || !stream) return ''
+      return toBrowserZlmHttpPath(`/${app}/${stream}`, playbackUri)
+    } catch {
+      return ''
+    }
+  }
+
+  if (isZlmHttpFlvPlaybackUrl(playbackUri)) {
+    try {
+      const parsed = new URL(playbackUri, 'http://localhost')
+      return toBrowserZlmHttpPath(parsed.pathname, playbackUri)
+    } catch {
+      return ''
+    }
+  }
+
+  return resolveZlmHttpPath(playbackUri, '.live.flv')
+}
+
+/** 浏览器可播放的 HTTP-TS 地址 */
+export function resolveTsPlaybackUrl(playbackUri) {
+  const live = parseZlmLiveStream(playbackUri)
+  if (live) {
+    return toBrowserZlmHttpPath(`/${live.app}/${live.stream}.live.ts`, playbackUri)
+  }
+  return resolveZlmHttpPath(playbackUri, '.live.ts')
+}
+
+/** 从播放地址推导 ZLM RTSP（供 WebRTC-Streamer 同机拉流） */
+export function resolveZlmRtspUrl(playbackUri) {
+  const live = parseZlmLiveStream(playbackUri)
+  if (live) {
+    return `${getZlmRtspBase()}/${live.app}/${live.stream}`
+  }
   if (!isZlmWhepPlaybackUrl(playbackUri)) return ''
   try {
     const parsed = new URL(playbackUri, 'http://localhost')
     const app = parsed.searchParams.get('app')
     const stream = parsed.searchParams.get('stream')
     if (!app || !stream) return ''
-    return `/${app}/${stream}.live.flv`
+    return `${getZlmRtspBase()}/${app}/${stream}`
   } catch {
     return ''
   }
 }
 
-/** 浏览器可播放的 FLV 地址 */
-export function resolveFlvPlaybackUrl(playbackUri) {
-  return resolveZlmHttpPath(playbackUri, '.live.flv')
-}
-
-/** 浏览器可播放的 HTTP-TS 地址 */
-export function resolveTsPlaybackUrl(playbackUri) {
-  return resolveZlmHttpPath(playbackUri, '.live.ts')
-}
-
 export function isDirectMediaUrl(url) {
-  if (!url || isRtspUrl(url) || isWhepPlaybackUrl(url)) return false
+  if (!url || isRtspUrl(url) || isWhepPlaybackUrl(url) || isZlmHttpFlvPlaybackUrl(url)) return false
   return /\.(mp4|m3u8|webm)(\?|$)/i.test(url)
 }
 
@@ -395,9 +491,12 @@ export function isBrowserPlayableMediaUrl(url) {
   return isDirectMediaUrl(url)
 }
 
-/** 将绝对 WHEP 地址转为开发代理路径 /whep?... */
+/** 将绝对播放地址转为开发代理路径 */
 export function normalizePlaybackUri(playbackUri) {
   if (!playbackUri) return ''
+  if (isZlmHttpFlvPlaybackUrl(playbackUri)) {
+    return resolveFlvPlaybackUrl(playbackUri) || playbackUri
+  }
   if (playbackUri.startsWith('/whep')) return playbackUri
   try {
     const url = new URL(playbackUri)
@@ -446,6 +545,7 @@ export function resolvePlaybackStream(playbackUri) {
 export function getPlaybackType(playbackUri) {
   if (!playbackUri) return 'unknown'
   if (resolvePlaybackStream(playbackUri).rtspUrl) return 'webrtc-streamer'
+  if (isZlmHttpFlvPlaybackUrl(playbackUri)) return 'flv'
   if (isZlmWhepPlaybackUrl(playbackUri)) return 'whep'
   if (isDirectMediaUrl(playbackUri)) return 'direct'
   return 'unknown'
@@ -487,10 +587,10 @@ export function resolvePlaybackRelativePath(playbackUri) {
   }
 }
 
-/** getPlayUrl 响应：播放地址在 msg 字段（data 为 null） */
+/** getPlayUrl 响应：msg 为 HTTP-FLV / WHEP 等播放地址（data 常为 null） */
 export function parsePlayUrlResponse(res) {
   if (!res) return ''
-  for (const value of [res.data, res.msg]) {
+  for (const value of [res.msg, res.data]) {
     if (typeof value !== 'string') continue
     const trimmed = value.trim()
     if (/^https?:\/\//i.test(trimmed)) return trimmed
@@ -506,6 +606,7 @@ export function applyPlayUrlToRecording(record, playUrl) {
     playback_uri: normalizePlaybackUri(playUrl),
     flv_uri: resolveFlvPlaybackUrl(playUrl),
     ts_uri: resolveTsPlaybackUrl(playUrl),
+    zlm_rtsp_uri: resolveZlmRtspUrl(playUrl),
     rtsp_uri: stream.rtspUrl,
     stream_options: stream.streamOptions,
     playback_type: getPlaybackType(playUrl),
@@ -525,9 +626,11 @@ export function toViewVideoRecording(record, index = 0, cameraId = '') {
     time_len: record.timeLen ?? 0,
     synced: Boolean(record.synced),
     relative_path: resolvePlaybackRelativePath(playbackUri),
+    list_playback_uri: playbackUri,
     playback_uri: '',
     flv_uri: '',
     ts_uri: '',
+    zlm_rtsp_uri: '',
     rtsp_uri: '',
     stream_options: 'rtptransport=tcp&timeout=60',
     playback_type: 'unknown',

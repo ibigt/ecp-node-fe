@@ -158,6 +158,7 @@ import {
   maskPlaybackUri,
   parsePlayUrlResponse,
   applyPlayUrlToRecording,
+  isRtspUrl,
 } from '@/api/edgeNode/adapters.js'
 import { getWebRtcStreamerServerUrl } from '@/config/webrtcStreamer.js'
 import {
@@ -292,6 +293,91 @@ function handlePlay(item) {
   dialogVisible.value = true
 }
 
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function getRtspPlaybackCandidates(item) {
+  return [
+    item.zlm_rtsp_uri,
+    isRtspUrl(item.list_playback_uri) ? item.list_playback_uri : '',
+  ].filter(Boolean)
+}
+
+/** ZLM 录像：优先 WHEP（信令 201），再 WebRTC-Streamer，最后 HTTP */
+async function playZlmRecording(item) {
+  if (!videoRef.value) {
+    throw new Error('播放器初始化失败，请关闭后重试')
+  }
+
+  const videoEl = videoRef.value
+  let lastError = new Error('回放失败')
+
+  if (item.playback_uri) {
+    playbackLoadingText.value = '正在通过 WebRTC (WHEP) 连接回放...'
+    try {
+      disconnectWhepPlayback(whepPeer)
+      whepPeer = await connectWhepPlayback(videoEl, item.playback_uri)
+      playbackItem.value = { ...item, playback_type: 'whep' }
+      return
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err))
+      disconnectWhepPlayback(whepPeer)
+      whepPeer = null
+      clearVideoElement(videoEl)
+    }
+  }
+
+  const rtspCandidates = getRtspPlaybackCandidates(item)
+  if (rtspCandidates.length) {
+    playbackLoadingText.value = 'WHEP 不可用，正在通过流媒体服务拉取 RTSP...'
+    await waitMs(800)
+
+    for (const rtspUrl of rtspCandidates) {
+      try {
+        disconnectWebRtcStreamer(webrtcStreamer)
+        webrtcStreamer = await connectWebRtcStreamer(
+          videoEl,
+          rtspUrl,
+          getWebRtcStreamerServerUrl(),
+          item.stream_options,
+        )
+        playbackItem.value = { ...item, playback_type: 'webrtc-streamer' }
+        return
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err))
+        clearVideoElement(videoEl)
+        disconnectWebRtcStreamer(webrtcStreamer)
+        webrtcStreamer = null
+      }
+    }
+  }
+
+  const { ts_uri, flv_uri } = item
+  if (ts_uri || flv_uri) {
+    playbackLoadingText.value = '正在尝试 HTTP 流回放...'
+    try {
+      disconnectZlmHttpPlayer(flvPlayer)
+      const httpPlayback = await connectZlmHttpFallback(videoEl, {
+        tsUrl: ts_uri,
+        flvUrl: flv_uri,
+      })
+      flvPlayer = httpPlayback.player
+      playbackItem.value = { ...item, playback_type: httpPlayback.mode }
+      return
+    } catch (err) {
+      const httpMsg = err instanceof Error ? err.message : String(err)
+      throw new Error(
+        `${lastError.message}。${httpMsg}。后端在服务器本机可播属正常；远程浏览器需 WebRTC-Streamer(:8000) 或 ZLM [rtc] externIP`,
+      )
+    }
+  }
+
+  throw new Error(
+    `${lastError.message}。后端在服务器本机可播属正常；远程浏览器需 WebRTC-Streamer(:8000) 或 ZLM [rtc] externIP`,
+  )
+}
+
 async function startPlayback() {
   if (!playbackItem.value) return
 
@@ -317,16 +403,11 @@ async function startPlayback() {
     playbackItem.value = applyPlayUrlToRecording(playbackItem.value, playUrl)
 
     const { playback_type, rtsp_uri, stream_options } = playbackItem.value
-    playbackLoadingText.value =
-      playback_type === 'webrtc-streamer'
-        ? '正在通过 WebRTC-Streamer 拉取 RTSP 回放...'
-        : playback_type === 'whep'
-          ? '正在通过 WebRTC (WHEP) 连接回放...'
-          : playback_type === 'flv'
-            ? '正在加载 FLV 录像回放...'
-            : '正在加载...'
 
-    if (playback_type === 'webrtc-streamer') {
+    if (playback_type === 'whep') {
+      await playZlmRecording(playbackItem.value)
+    } else if (playback_type === 'webrtc-streamer') {
+      playbackLoadingText.value = '正在通过 WebRTC-Streamer 拉取 RTSP 回放...'
       if (!videoRef.value) {
         throw new Error('播放器初始化失败，请关闭后重试')
       }
@@ -340,32 +421,8 @@ async function startPlayback() {
         getWebRtcStreamerServerUrl(),
         stream_options,
       )
-    } else if (playback_type === 'whep') {
-      if (!videoRef.value) {
-        throw new Error('播放器初始化失败，请关闭后重试')
-      }
-      if (!playbackItem.value.playback_uri) {
-        throw new Error('无法从 playbackUri 解析 WHEP 地址')
-      }
-      disconnectWhepPlayback(whepPeer)
-      try {
-        whepPeer = await connectWhepPlayback(videoRef.value, playbackItem.value.playback_uri)
-      } catch (whepErr) {
-        const { ts_uri, flv_uri } = playbackItem.value
-        if (!ts_uri && !flv_uri) throw whepErr
-        playbackLoadingText.value = 'WebRTC 失败，正在尝试 HTTP 流回放...'
-        disconnectWhepPlayback(whepPeer)
-        whepPeer = null
-        clearVideoElement(videoRef.value)
-        disconnectZlmHttpPlayer(flvPlayer)
-        const httpPlayback = await connectZlmHttpFallback(videoRef.value, {
-          tsUrl: ts_uri,
-          flvUrl: flv_uri,
-        })
-        flvPlayer = httpPlayback.player
-        playbackItem.value = { ...playbackItem.value, playback_type: httpPlayback.mode }
-      }
     } else if (playback_type === 'flv') {
+      playbackLoadingText.value = '正在加载 FLV 录像回放...'
       if (!videoRef.value) {
         throw new Error('播放器初始化失败，请关闭后重试')
       }
