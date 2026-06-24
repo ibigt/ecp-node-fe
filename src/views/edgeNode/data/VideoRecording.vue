@@ -9,6 +9,7 @@
             class="filter-select-el"
             placeholder="请选择监控设备"
             popper-class="ms-topbar-select-dropdown"
+            @change="handleFilterChange"
           >
             <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
           </el-select>
@@ -26,8 +27,6 @@
             popper-class="ms-topbar-select-dropdown"
           />
         </div>
-        <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-        <el-button @click="handleReset">重置</el-button>
       </div>
     </div>
 
@@ -145,7 +144,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { VideoCamera } from '@element-plus/icons-vue'
 import { useTableHeight } from '@/utils/useTableHeight'
@@ -271,16 +270,8 @@ function applyFilter() {
   currentPage.value = 1
 }
 
-function handleQuery() {
+function handleFilterChange() {
   fetchRecordings()
-}
-
-function handleReset() {
-  selectedSource.value = deviceList.value[0]?.id ?? ''
-  dateRange.value = null
-  allRecords.value = []
-  recordsList.value = []
-  currentPage.value = 1
 }
 
 function handleSizeChange() {
@@ -488,7 +479,16 @@ async function handleDelete(item) {
   }
 }
 
-onMounted(loadDeviceList)
+watch(dateRange, () => {
+  if (selectedSource.value) {
+    fetchRecordings()
+  }
+})
+
+onMounted(async () => {
+  await loadDeviceList()
+  await fetchRecordings()
+})
 </script>
 
 <style scoped lang="scss">

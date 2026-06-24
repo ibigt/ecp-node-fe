@@ -135,6 +135,26 @@ function trimAlertName(name) {
   return text.replace(/^[，,、\s]+/, '').trim() || text
 }
 
+/** yoloBoxJson → 百分比 ROI 框 { x, y, w, h } */
+export function parseYoloBoxJson(json) {
+  if (json == null || json === '') return null
+  try {
+    const obj = typeof json === 'string' ? JSON.parse(json) : json
+    const x = obj.roiX ?? obj.x
+    const y = obj.roiY ?? obj.y
+    const w = obj.roiW ?? obj.w
+    const h = obj.roiH ?? obj.h
+    if ([x, y, w, h].some((v) => v == null || Number.isNaN(Number(v)))) return null
+    return { x: Number(x), y: Number(y), w: Number(w), h: Number(h) }
+  } catch {
+    return null
+  }
+}
+
+export function isAlarmConfirmed(confirmed) {
+  return confirmed === 1 || confirmed === true
+}
+
 export function toViewAlarm(record) {
   if (!record) return record
   const snapshotUrl = resolveAlarmSnapshot(record)
@@ -150,10 +170,11 @@ export function toViewAlarm(record) {
     snapshotData: record.snapshotData ?? '',
     snapshotUrl,
     yoloBoxJson: record.yoloBoxJson,
+    roiBox: parseYoloBoxJson(record.yoloBoxJson),
     confirmed: record.confirmed,
+    isConfirmed: isAlarmConfirmed(record.confirmed),
     ai_file: snapshotUrl,
     source_id: record.cameraId,
-    ai_value: record.yoloBoxJson || '[]',
   }
 }
 

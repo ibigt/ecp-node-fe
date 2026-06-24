@@ -9,6 +9,7 @@ import {
   toViewAlarm,
   toViewCameraTerminal,
   parsePageData,
+  isAlarmConfirmed,
 } from '@/api/edgeNode/adapters.js'
 
 const POLL_INTERVAL_MS = 5000
@@ -37,7 +38,7 @@ const dataLoaded = ref(false)
 const dataLoading = ref(false)
 
 const unconfirmedAlarmsCount = computed(() =>
-  alarms.value.filter((a) => !a.confirmed).length,
+  alarms.value.filter((a) => !isAlarmConfirmed(a.confirmed)).length,
 )
 
 let pollRefCount = 0

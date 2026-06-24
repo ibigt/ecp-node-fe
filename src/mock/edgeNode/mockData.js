@@ -244,52 +244,60 @@ export const initialSystemLogs = [
   "2026-06-02 21:01:24 [warning] DHCP lease pool: IP 192.168.1.130 leased to Siemens_S7_PLC"
 ];
 
-// Initial Alarm incident database (Mock history)
+// Initial Alarm incident database (Mock history) — 字段对齐 /api/alarms/list
 export const initialAlarms = [
   {
     id: "alarm-101",
+    cameraId: "cam-01",
     cameraName: "生产车间主出入口",
     algorithm: "helmet_vest",
     alertName: "人员违规：未穿安全工作服",
-    level: "warning", // warning, critical, fatal
+    level: "warning",
     time: "2026-06-02 19:34:12",
-    thumbnail: "factory_entrance",
-    confirmed: false,
-    yoloBox: { x: 30, y: 25, w: 20, h: 50, text: "未穿反光工作服 (88%)" }
+    snapshotPath: null,
+    snapshotData: "",
+    yoloBoxJson: JSON.stringify({ roiX: 30, roiY: 25, roiW: 20, roiH: 50 }),
+    confirmed: 0,
   },
   {
     id: "alarm-102",
+    cameraId: "cam-01",
     cameraName: "生产车间主出入口",
     algorithm: "helmet_vest",
     alertName: "安全警报：人员违规未戴安全帽",
     level: "critical",
     time: "2026-06-02 19:28:45",
-    thumbnail: "factory_entrance",
-    confirmed: false,
-    yoloBox: { x: 65, y: 28, w: 11, h: 9, text: "未戴安全帽 (89%)" }
+    snapshotPath: null,
+    snapshotData: "",
+    yoloBoxJson: JSON.stringify({ roiX: 65, roiY: 28, roiW: 11, roiH: 9 }),
+    confirmed: 0,
   },
   {
     id: "alarm-103",
+    cameraId: "cam-02",
     cameraName: "锅炉与炼油储罐区",
     algorithm: "fire_smoke",
     alertName: "最高级别告警：检测到局部明火/浓烟",
     level: "fatal",
     time: "2026-06-02 18:15:02",
-    thumbnail: "refinery_tank",
-    confirmed: true,
-    yoloBox: { x: 40, y: 35, w: 25, h: 30, text: "明火区域检测 (95%)" }
+    snapshotPath: null,
+    snapshotData: "",
+    yoloBoxJson: JSON.stringify({ roiX: 40, roiY: 35, roiW: 25, roiH: 30 }),
+    confirmed: 1,
   },
   {
     id: "alarm-104",
+    cameraId: "cam-03",
     cameraName: "仓库装卸泊位",
     algorithm: "fall_detection",
     alertName: "安全警报：检测到人员摔倒事件",
     level: "critical",
     time: "2026-06-02 15:40:22",
-    thumbnail: "warehouse_loading",
-    confirmed: true,
-    yoloBox: { x: 50, y: 60, w: 30, h: 20, text: "疑似人员摔倒 (91%)" }
-  }
+    snapshotPath: null,
+    snapshotData: "",
+    yoloBoxJson: JSON.stringify({ roiX: 50, roiY: 60, roiW: 30, roiH: 20 }),
+    confirmed: 1,
+  },
 ];
 
 // Topology Configuration Nodes (for Visual HMI组态)

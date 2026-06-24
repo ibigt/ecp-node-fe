@@ -3,7 +3,7 @@
     <div class="search-bar">
       <div class="search-wrap"></div>
       <div class="header-actions">
-        <el-button type="primary" :icon="Upload" @click="openUploadDialog">新增/导入模型服务</el-button>
+        <el-button type="primary" :icon="Upload" @click="openUploadDialog">新增/导入服务</el-button>
       </div>
     </div>
 
@@ -81,7 +81,7 @@
 
     <el-dialog
       v-model="showUploadDialog"
-      title="新增/导入模型服务"
+      title="新增/导入服务"
       width="520px"
       destroy-on-close
       @closed="resetUploadForm"
@@ -98,7 +98,7 @@
       </div>
 
       <el-form label-position="top">
-        <el-form-item label="模型名称">
+        <el-form-item label="服务名称">
           <el-input v-model="uploadForm.modelName" placeholder="例如: Qwen2.5-VL-7B-Instruct.gguf" />
         </el-form-item>
         <el-form-item label="算法架构">
@@ -117,7 +117,7 @@
 
       <template #footer>
         <el-button @click="showUploadDialog = false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="handleDeploy">部署模型服务至芯片 NPU</el-button>
+        <el-button type="primary" :loading="uploading" @click="handleDeploy">部署服务至芯片 NPU</el-button>
       </template>
     </el-dialog>
   </div>

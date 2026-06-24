@@ -2,14 +2,15 @@
   <div class="ms-page">
     <div class="search-bar">
       <div class="search-wrap">
+        <div class="search-filters">
         <div class="filter-select-wrap">
           <span class="filter-label">监控设备</span>
           <el-select
             v-model="selectedSource"
             class="filter-select-el"
-            placeholder="全部"
-            clearable
+            placeholder="请选择监控设备"
             popper-class="ms-topbar-select-dropdown"
+            @change="handleFilterChange"
           >
             <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
           </el-select>
@@ -26,9 +27,9 @@
             style="width: 380px"
           />
         </div>
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="handleReset">重置</el-button>
+        </div>
         <el-button
+          class="batch-confirm-btn"
           type="success"
           :disabled="selectedIds.length === 0"
           :loading="batchConfirming"
@@ -40,23 +41,23 @@
     </div>
 
     <div class="data-content" v-loading="loading">
-      <div v-if="recordsList.length > 0" class="ms-card-grid">
+      <div v-if="recordsList.length > 0" class="ms-card-grid alarm-card-grid">
         <div
           v-for="item in recordsList"
           :key="item.id"
           class="ms-alarm-card"
           :class="{ 'ms-alarm-card--selected': selectedIds.includes(item.id) }"
         >
-          <div class="alarm-card-select" @click.stop>
-            <el-checkbox
-              :model-value="selectedIds.includes(item.id)"
-              :disabled="item.confirmed === 1"
-              @change="(v) => toggleSelect(item.id, v)"
-            />
-          </div>
           <div class="alarm-card-body" @click="handleOpenDetail(item)">
           <div class="alarm-card-header">
-            <span class="alarm-card-title" :title="getAiName(item)">{{ getAiName(item) }}</span>
+            <div class="alarm-card-select" @click.stop>
+              <el-checkbox
+                :model-value="selectedIds.includes(item.id)"
+                :disabled="item.isConfirmed"
+                @change="(v) => toggleSelect(item.id, v)"
+              />
+            </div>
+            <span class="alarm-card-title" :title="item.alertName">{{ item.alertName || '告警事件' }}</span>
             <span class="alarm-card-time">
               <el-icon :size="11"><Clock /></el-icon>
               {{ formatTime(item.time) }}
@@ -68,12 +69,10 @@
               alt="抓拍画面"
               referrerpolicy="no-referrer"
             />
-            <div class="ai-bbox alarm-bbox">
-              <span class="ai-bbox-label">YOLOv8 DETECTED</span>
-            </div>
+            <RoiOverlay :roi="item.roiBox" />
           </div>
           <div v-else class="alarm-card-preview alarm-no-image">暂无抓拍图</div>
-          <div v-if="item.confirmed === 1" class="alarm-confirmed-tag">已核销</div>
+          <div v-if="item.isConfirmed" class="alarm-confirmed-tag">已核销</div>
           </div>
         </div>
       </div>
@@ -81,6 +80,18 @@
       <div v-else class="ms-empty">
         <el-icon :size="36"><Warning /></el-icon>
         <span>暂无符合条件的抓拍历史记录</span>
+      </div>
+
+      <div v-if="pagination.total > pagination.size" class="alarm-pagination">
+        <el-pagination
+          v-model:current-page="pagination.current"
+          :page-size="pagination.size"
+          :total="pagination.total"
+          layout="total, prev, pager, next"
+          background
+          small
+          @current-change="fetchAlarms"
+        />
       </div>
     </div>
 
@@ -100,16 +111,14 @@
               alt="抓拍详情"
               referrerpolicy="no-referrer"
             />
+            <RoiOverlay v-if="getImageUrl(selectedForm)" :roi="selectedForm.roiBox" />
             <div v-else class="alarm-no-image">暂无抓拍图</div>
-            <div class="ai-bbox alarm-bbox">
-              <span class="ai-bbox-label">{{ selectedForm.aiName }}</span>
-            </div>
           </div>
 
           <div class="detail-meta">
             <div class="detail-field">
               <span class="detail-label">事件名称:</span>
-              <span class="detail-value detail-value--danger">{{ selectedForm.alertName || selectedForm.aiName }}</span>
+              <span class="detail-value detail-value--danger">{{ selectedForm.alertName || '告警事件' }}</span>
             </div>
             <div class="detail-field">
               <span class="detail-label">抓拍防区:</span>
@@ -121,35 +130,20 @@
             </div>
             <div class="detail-field">
               <span class="detail-label">严重等级:</span>
-              <span class="detail-value">{{ selectedForm.level }}</span>
+              <span class="detail-value">{{ levelLabel(selectedForm.level) }}</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-label">算法标识:</span>
+              <span class="detail-value detail-value--mono">{{ selectedForm.algorithm || '--' }}</span>
+            </div>
+            <div v-if="selectedForm.roiBox" class="detail-field">
+              <span class="detail-label">检测区域 (ROI):</span>
+              <span class="detail-value detail-value--mono">
+                X {{ selectedForm.roiBox.x.toFixed(1) }}% · Y {{ selectedForm.roiBox.y.toFixed(1) }}% ·
+                W {{ selectedForm.roiBox.w.toFixed(1) }}% · H {{ selectedForm.roiBox.h.toFixed(1) }}%
+              </span>
             </div>
           </div>
-        </div>
-
-        <div v-if="selectedForm.ai_value_parsed?.length" class="detail-breakdown">
-          <h4 class="detail-breakdown-title">瑞芯微 NPU 卷积视觉类别分解 (Confidence breakdown)</h4>
-          <el-table :data="selectedForm.ai_value_parsed" size="small" class="custom-table">
-            <el-table-column prop="ai_name" label="事件名称" width="140">
-              <template #default="{ row }">
-                <span class="text-bold">{{ row.ai_name }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="分析内容 (Classes Detects)">
-              <template #default="{ row }">
-                <div class="confidence-tags">
-                  <el-tag
-                    v-for="(cls, cIdx) in row.ai_class"
-                    :key="cIdx"
-                    type="danger"
-                    size="small"
-                    effect="plain"
-                  >
-                    {{ cls.name }} : {{ (cls.confidence * 100).toFixed(0) }}% 置信度
-                  </el-tag>
-                </div>
-              </template>
-            </el-table-column>
-          </el-table>
         </div>
       </template>
       </div>
@@ -157,7 +151,7 @@
       <template #footer>
         <el-button @click="dialogVisible = false">关闭核查</el-button>
         <el-button
-          v-if="selectedForm && selectedForm.confirmed !== 1"
+          v-if="selectedForm && !selectedForm.isConfirmed"
           type="primary"
           :loading="confirming"
           @click="handleConfirmSelected"
@@ -170,7 +164,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { Clock, Warning } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -180,16 +174,32 @@ import {
   confirmAlarm,
   batchConfirmAlarms,
 } from '@/api/edgeNode'
-import { toViewAlarm, parsePageData, toViewCameraTerminal } from '@/api/edgeNode/adapters.js'
+import {
+  toViewAlarm,
+  parsePageData,
+  toViewCameraTerminal,
+  resolveAlarmSnapshot,
+} from '@/api/edgeNode/adapters.js'
 import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
+import RoiOverlay from '@/components/RoiOverlay.vue'
 
 const { refreshEdgeData } = useEdgeNodeStore()
 
-function getImageUrl(item) {
-  return item?.snapshotUrl || item?.snapshotPath || ''
+const LEVEL_LABELS = {
+  warning: '一般 (warning)',
+  critical: '严重 (critical)',
+  fatal: '致命 (fatal)',
 }
 
-const deviceList = ref([{ id: '', name: '全部' }])
+function getImageUrl(item) {
+  return item?.snapshotUrl || resolveAlarmSnapshot(item) || ''
+}
+
+function levelLabel(level) {
+  return LEVEL_LABELS[level] || level || '--'
+}
+
+const deviceList = ref([])
 const recordsList = ref([])
 const selectedSource = ref('')
 const dateRange = ref(null)
@@ -200,23 +210,7 @@ const detailLoading = ref(false)
 const confirming = ref(false)
 const batchConfirming = ref(false)
 const selectedIds = ref([])
-
-function parseAiValue(item) {
-  try {
-    const raw = item.ai_value || '[]'
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return parsed
-    return [{ ai_name: item.alertName, ai_class: [] }]
-  } catch {
-    return [{ ai_name: item.alertName || '告警事件', ai_class: [] }]
-  }
-}
-
-function getAiName(item) {
-  return parseAiValue(item)
-    .map((v) => v.ai_name)
-    .join(', ')
-}
+const pagination = ref({ current: 1, size: 15, total: 0, pages: 0 })
 
 function formatTime(time) {
   if (!time) return '--'
@@ -229,29 +223,39 @@ async function loadDeviceList() {
     const res = await getCameraList({ current: 1, size: 100, keyword: '' })
     const { records } = parsePageData(res)
     const cams = records.map(toViewCameraTerminal)
-    deviceList.value = [
-      { id: '', name: '全部' },
-      ...cams.map((c) => ({ id: c.id, name: c.name })),
-    ]
+    deviceList.value = cams.map((c) => ({ id: c.id, name: c.name }))
   } catch {
-    deviceList.value = [{ id: '', name: '全部' }]
+    deviceList.value = []
   }
+}
+
+function handleFilterChange() {
+  pagination.value.current = 1
+  selectedIds.value = []
+  fetchAlarms()
 }
 
 async function fetchAlarms() {
   loading.value = true
   try {
+    const { current, size } = pagination.value
     const params = {
-      current: 1,
-      size: 100,
+      current,
+      size,
       keyword: '',
       cameraId: selectedSource.value || '',
       startTime: dateRange.value?.[0] ?? '',
       endTime: dateRange.value?.[1] ?? '',
     }
     const res = await getAlarmList(params)
-    const { records } = parsePageData(res)
-    recordsList.value = records.map(toViewAlarm)
+    const page = parsePageData(res)
+    recordsList.value = page.records.map(toViewAlarm)
+    pagination.value = {
+      current: page.current,
+      size: page.size,
+      total: page.total,
+      pages: page.pages,
+    }
   } catch {
     /* request 拦截器已提示 */
   } finally {
@@ -259,16 +263,11 @@ async function fetchAlarms() {
   }
 }
 
-function handleQuery() {
-  fetchAlarms()
-}
-
-function handleReset() {
-  selectedSource.value = ''
-  dateRange.value = null
+watch(dateRange, () => {
+  pagination.value.current = 1
   selectedIds.value = []
   fetchAlarms()
-}
+})
 
 function toggleSelect(id, checked) {
   if (checked) {
@@ -335,20 +334,9 @@ async function handleOpenDetail(item) {
 
   try {
     const res = await getAlarmDetail(item.id)
-    const detail = toViewAlarm(res?.data ?? item)
-    const parsedValue = parseAiValue(detail)
-    selectedForm.value = {
-      ...detail,
-      ai_value_parsed: parsedValue,
-      aiName: parsedValue.map((v) => v.ai_name).join(', '),
-    }
+    selectedForm.value = toViewAlarm(res?.data ?? item)
   } catch {
-    const parsedValue = parseAiValue(item)
-    selectedForm.value = {
-      ...item,
-      ai_value_parsed: parsedValue,
-      aiName: parsedValue.map((v) => v.ai_name).join(', '),
-    }
+    selectedForm.value = toViewAlarm(item)
   } finally {
     detailLoading.value = false
   }
@@ -356,13 +344,29 @@ async function handleOpenDetail(item) {
 </script>
 
 <style scoped lang="scss">
+.ms-card-grid.alarm-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
 .search-bar .search-wrap {
   display: flex;
   align-items: center;
   gap: 12px;
   flex: 1;
   min-width: 0;
+}
+
+.search-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.batch-confirm-btn {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .filter-select-wrap {
@@ -403,14 +407,15 @@ async function handleOpenDetail(item) {
 }
 
 .alarm-card-select {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 5;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .alarm-card-body {
   cursor: pointer;
+  position: relative;
 }
 
 .alarm-confirmed-tag {
@@ -430,22 +435,25 @@ async function handleOpenDetail(item) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 8px 12px 8px 10px;
   border-bottom: 1px solid #e2e8f0;
   background: #f8fafc;
 }
 
 .alarm-card-title {
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   color: #ef4444;
-  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .alarm-card-time {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -474,29 +482,6 @@ async function handleOpenDetail(item) {
   justify-content: center;
   color: #64748b;
   font-size: 12px;
-}
-
-.ai-bbox {
-  position: absolute;
-  border: 2px solid #ef4444;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
-}
-
-.alarm-bbox {
-  inset: 20% 30% 30% 20%;
-}
-
-.ai-bbox-label {
-  position: absolute;
-  top: -22px;
-  left: -2px;
-  padding: 2px 6px;
-  font-size: 10px;
-  font-weight: bold;
-  color: #fff;
-  white-space: nowrap;
-  border-radius: 2px 2px 0 0;
-  background: #ef4444;
 }
 
 .detail-grid {
@@ -553,22 +538,9 @@ async function handleOpenDetail(item) {
   }
 }
 
-.detail-breakdown {
-  margin-top: 20px;
-}
-
-.detail-breakdown-title {
-  font-weight: 600;
-  font-size: 12px;
-  margin: 0 0 8px;
-  border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 6px;
-  color: #1e293b;
-}
-
-.confidence-tags {
+.alarm-pagination {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 </style>

@@ -1,9 +1,14 @@
 <template>
-  <div class="ms-page">
+  <div class="ms-page home-page">
     <div class="data-content">
       <!-- 资源仪表盘 -->
-      <div class="ms-stat-grid">
-          <div v-for="gauge in resourceGauges" :key="gauge.key" class="ms-stat-card">
+      <div class="ms-stat-grid home-gauge-grid">
+          <div
+            v-for="gauge in resourceGauges"
+            :key="gauge.key"
+            class="ms-stat-card home-hover-stat-card"
+            :style="{ borderTop: `3px solid ${gauge.color}`, '--gauge-color': gauge.color }"
+          >
           <div style="position: relative; width: 56px; height: 56px; flex-shrink: 0">
             <el-progress
               type="circle"
@@ -39,7 +44,7 @@
 
       <!-- 统计卡片 -->
       <div class="ms-stat-grid">
-        <div class="ms-stat-card">
+        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#22c55e' }">
           <div class="ms-stat-icon ms-stat-icon--success">
             <el-icon :size="18"><Coin /></el-icon>
           </div>
@@ -49,19 +54,22 @@
             <div class="ms-stat-sub">在线率 {{ onlineRate }}%</div>
           </div>
         </div>
-        <div class="ms-stat-card">
+        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#0284c7' }">
           <div class="ms-stat-icon ms-stat-icon--primary">
             <el-icon :size="18"><VideoCamera /></el-icon>
           </div>
           <div>
             <div class="ms-stat-label">AI 视觉接入通道</div>
-            <div class="ms-stat-value" style="color: #2563eb">{{ cameraCount }} 个</div>
+            <div class="ms-stat-value" style="color: #0284c7">{{ cameraCount }} 个</div>
             <div class="ms-stat-sub">RTSP 取流就绪</div>
           </div>
         </div>
         <div
-          class="ms-stat-card"
-          :style="{ borderColor: activeAlarms > 0 ? 'rgba(239,68,68,.35)' : undefined }"
+          class="ms-stat-card home-hover-stat-card"
+          :style="{
+            borderColor: activeAlarms > 0 ? 'rgba(239,68,68,.35)' : undefined,
+            '--gauge-color': '#ef4444',
+          }"
         >
           <div class="ms-stat-icon ms-stat-icon--danger">
             <el-icon :size="18"><Warning /></el-icon>
@@ -74,7 +82,7 @@
             <div class="ms-stat-sub">安全隐患待核销</div>
           </div>
         </div>
-        <div class="ms-stat-card">
+        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#8b5cf6' }">
           <div class="ms-stat-icon ms-stat-icon--purple">
             <el-icon :size="18"><Clock /></el-icon>
           </div>
@@ -87,10 +95,10 @@
       </div>
 
       <!-- 监控墙 + 趋势/告警 -->
-      <div class="ms-two-col">
-        <div class="ms-panel" style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
+      <div class="ms-two-col home-main">
+        <div class="ms-panel home-monitor-panel">
           <div
-            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px"
+            style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px"
           >
             <div style="display: flex; align-items: center; gap: 8px">
               <el-icon :size="14" style="color: #2563eb"><VideoCamera /></el-icon>
@@ -102,7 +110,7 @@
             </el-tag>
           </div>
 
-          <div v-if="selectedCam" class="ms-video-preview" style="flex: 1; min-height: 280px">
+          <div v-if="selectedCam" class="ms-video-preview home-video-preview">
             <img
               :src="selectedCam.streamUrl || '/factory_surveillance.png'"
               alt="实时监测画面"
@@ -170,7 +178,7 @@
             </div>
           </div>
 
-          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <div class="home-cam-tabs">
             <el-button
               v-for="cam in cameraStreams"
               :key="cam.id"
@@ -183,7 +191,7 @@
           </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 16px">
+        <div class="home-side-col">
           <div class="ms-panel trend-panel">
             <div class="ms-section-title">
               <el-icon :size="13" style="color: #2563eb"><TrendCharts /></el-icon>
@@ -192,12 +200,12 @@
             <div ref="chartRef" class="trend-chart" />
           </div>
 
-          <div class="ms-panel" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+          <div class="ms-panel home-alarm-panel">
             <div class="ms-section-title">
               <el-icon :size="13" style="color: #ef4444"><Warning /></el-icon>
               AI 告警轮转
             </div>
-            <div style="flex: 1; overflow-y: auto; max-height: 320px">
+            <div class="home-alarm-list">
               <div
                 v-for="alarm in alarms"
                 :key="alarm.id"
@@ -239,11 +247,11 @@
                   <span>来源: {{ alarm.cameraName }}</span>
                   <el-tag
                     size="small"
-                    :type="alarm.confirmed ? 'info' : 'danger'"
+                    :type="alarm.isConfirmed ? 'info' : 'danger'"
                     effect="plain"
                     style="font-size: 9px"
                   >
-                    {{ alarm.confirmed ? '已核销' : '待确认' }}
+                    {{ alarm.isConfirmed ? '已核销' : '待确认' }}
                   </el-tag>
                 </div>
               </div>
@@ -256,7 +264,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { Coin, VideoCamera, Warning, Clock, TrendCharts } from '@element-plus/icons-vue'
 import RoiOverlay from '@/components/RoiOverlay.vue'
@@ -367,6 +375,7 @@ onMounted(() => {
     liveTime.value = new Date().toLocaleTimeString()
   }, 1000)
   renderChart()
+  nextTick(() => chartInstance?.resize())
   window.addEventListener('resize', handleResize)
 })
 
@@ -388,7 +397,7 @@ const resourceGauges = computed(() => {
       percent: stats.cpuUsage ?? 0,
       value: `${stats.cpuUsage ?? 0}%`,
       sub: '实时占用',
-      color: '#0284c7',
+      color: '#2563eb',
     },
     {
       key: 'npu',
@@ -440,15 +449,115 @@ function alarmBorderColor(level) {
   height: 56px !important;
 }
 
-.trend-panel {
-  height: 200px;
+.home-page {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 16px;
+}
+
+.home-page .data-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
-.trend-chart {
-  flex: 1;
-  min-height: 140px;
+.home-page .ms-stat-grid {
+  margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
+.home-hover-stat-card {
+  transition: border-color 0.2s, box-shadow 0.2s;
+  cursor: default;
+}
+
+.home-hover-stat-card:hover {
+  border-color: var(--gauge-color);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--gauge-color) 18%, transparent);
+}
+
+.home-main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-main > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-monitor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.home-video-preview {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: unset;
+}
+
+.home-cam-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.home-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-side-col .ms-panel + .ms-panel {
+  margin-top: 0;
+}
+
+.home-page .ms-panel {
+  padding: 12px;
+}
+
+.trend-panel {
+  flex: 0 0 38%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.trend-chart {
+  flex: 1;
+  min-height: 0;
+}
+
+.home-alarm-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.home-alarm-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+</style>
+
+<style>
+.cp-page:has(.home-page) {
+  overflow: hidden;
+}
 </style>

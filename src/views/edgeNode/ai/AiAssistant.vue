@@ -96,7 +96,7 @@
                 <el-option
                   v-for="m in models"
                   :key="m.id"
-                  :label="`${m.name}${m.status ? ` · ${m.status}` : ''}`"
+                  :label="m.name"
                   :value="m.id"
                 />
               </el-select>
