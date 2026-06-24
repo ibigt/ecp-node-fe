@@ -87,19 +87,19 @@
       @closed="resetUploadForm"
     >
       <p class="upload-desc">
-        拖拽并上传经过瑞芯微 Toolkit 转换完成的 C++ `.rknn` 芯片端二进制模型服务，部署至加速计算管线中。
+        上传本地 `.gguf` 格式的大语言模型文件，部署至边缘端推理服务。
       </p>
 
-      <input ref="fileInputRef" type="file" accept=".rknn,.bin" style="display: none" @change="handleFileChange" />
+      <input ref="fileInputRef" type="file" accept=".gguf" style="display: none" @change="handleFileChange" />
 
       <div class="upload-dropzone" @click="fileInputRef?.click()">
         <el-icon :size="32"><Upload /></el-icon>
-        <span>{{ selectedFile ? selectedFile.name : '点击选择本地模型服务文件' }}</span>
+        <span>{{ selectedFile ? selectedFile.name : '点击选择 .gguf 模型文件' }}</span>
       </div>
 
       <el-form label-position="top">
         <el-form-item label="模型名称">
-          <el-input v-model="uploadForm.modelName" placeholder="例如: YOLOv8s_Helmet_RK3588.rknn" />
+          <el-input v-model="uploadForm.modelName" placeholder="例如: Qwen2.5-VL-7B-Instruct.gguf" />
         </el-form-item>
         <el-form-item label="算法架构">
           <el-input v-model="uploadForm.modelArch" placeholder="例如: 人员安全帽防具检测" />
@@ -159,13 +159,24 @@ function resetUploadForm() {
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
 
+function isGgufFile(file) {
+  return file.name.toLowerCase().endsWith('.gguf')
+}
+
 function handleFileChange(e) {
   const file = e.target.files?.[0]
-  if (file) {
-    selectedFile.value = file
-    if (!uploadForm.value.modelName) {
-      uploadForm.value.modelName = file.name
-    }
+  if (!file) return
+
+  if (!isGgufFile(file)) {
+    ElMessage.warning('仅支持上传 .gguf 格式的模型文件')
+    e.target.value = ''
+    selectedFile.value = null
+    return
+  }
+
+  selectedFile.value = file
+  if (!uploadForm.value.modelName) {
+    uploadForm.value.modelName = file.name
   }
 }
 
@@ -196,7 +207,11 @@ function onPageSizeChange() {
 
 async function handleDeploy() {
   if (!selectedFile.value) {
-    ElMessage.warning('请先选择模型文件')
+    ElMessage.warning('请先选择 .gguf 模型文件')
+    return
+  }
+  if (!isGgufFile(selectedFile.value)) {
+    ElMessage.warning('仅支持上传 .gguf 格式的模型文件')
     return
   }
 

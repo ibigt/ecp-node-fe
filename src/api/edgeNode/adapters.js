@@ -1,3 +1,5 @@
+import { getZlmFlvBaseUrl } from '@/config/zlm.js'
+
 /** 边缘节点 API 字段与页面结构的互转 */
 
 export function parsePercent(value) {
@@ -72,8 +74,8 @@ export function resolveRtspDisplayUrl(cam) {
   return `rtsp://${ip}:${port}/`
 }
 
-/** 合并 /api/dashboard/overview 与 /api/system/info 为页面统一 stats 结构 */
-export function toViewNodeStats(overview = {}, systemInfo = {}) {
+/** /api/dashboard/overview → 页面统一 stats 结构 */
+export function toViewNodeStats(overview = {}) {
   return {
     cpuUsage: parsePercent(overview.cpuUsage),
     npuUsage: parsePercent(overview.npuUsage),
@@ -83,14 +85,14 @@ export function toViewNodeStats(overview = {}, systemInfo = {}) {
     iotOnline: overview.iotOnline ?? 0,
     cameraChannels: overview.cameraChannels ?? 0,
     pendingAlarms: overview.pendingAlarms ?? 0,
-    systemUptime: overview.uptime || systemInfo.uptime || '-',
-    firmwareVersion: systemInfo.firmwareVersion ?? '-',
-    npuModel: systemInfo.cpuArch ?? '-',
-    cpuSerial: systemInfo.cpuSerial ?? '-',
-    macAddress: systemInfo.macEth0 ?? '-',
-    macEth1: systemInfo.macEth1 ?? '-',
-    isAuthorized: systemInfo.isAuthorized === 1,
-    licenseKey: systemInfo.licenseKey ?? '',
+    systemUptime: overview.uptime || '-',
+    firmwareVersion: '-',
+    npuModel: '-',
+    cpuSerial: '-',
+    macAddress: '-',
+    macEth1: '-',
+    isAuthorized: false,
+    licenseKey: '',
   }
 }
 
@@ -265,21 +267,272 @@ export function toViewAssistantModel(model, index = 0) {
   }
 }
 
-export function toViewVideoRecording(record, index = 0) {
+/** 从 playbackUri 或嵌套 url 参数解析文件大小（字节） */
+export function parsePlaybackUriSize(playbackUri) {
+  if (!playbackUri) return null
+
+  const parseSize = (value) => {
+    if (value == null || value === '') return null
+    const n = Number(value)
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+
+  try {
+    const url = new URL(playbackUri, 'http://localhost')
+    const nested = url.searchParams.get('url')
+    if (nested) {
+      const decoded = decodeURIComponent(nested)
+      const fromNested = parseSize(new URL(decoded, 'http://localhost').searchParams.get('size'))
+        ?? parseSize(decoded.match(/[?&]size=(\d+)/i)?.[1])
+      if (fromNested) return fromNested
+    }
+    return parseSize(url.searchParams.get('size'))
+  } catch {
+    const match = String(playbackUri).match(/[?&]size=(\d+)/i)
+    return match ? parseSize(match[1]) : null
+  }
+}
+
+export function formatRecordingTimeLabel(isoTime) {
+  if (!isoTime) return ''
+  const date = new Date(isoTime)
+  if (Number.isNaN(date.getTime())) return isoTime
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function buildRecordingFileName(cameraName, startTime) {
+  const label = formatRecordingTimeLabel(startTime)
+  if (!label) return `${cameraName}_recording.mp4`
+  return `${cameraName}_${label.replace(/[:\s]/g, '-')}.mp4`
+}
+
+export function resolveRecordingFileSize(record) {
+  if (record?.fileSize != null && record.fileSize > 0) return record.fileSize
+  return parsePlaybackUriSize(record?.playbackUri) ?? 0
+}
+
+export function isRtspUrl(url) {
+  return typeof url === 'string' && url.toLowerCase().startsWith('rtsp://')
+}
+
+/** WHEP WebRTC 回放地址（如 /api/whep?url=rtsp... 或 ZLM /index/api/whep?app=...&stream=...） */
+export function isWhepPlaybackUrl(url) {
+  if (!url) return false
+  const value = String(url)
+  if (value.startsWith('/whep')) return true
+  try {
+    const { pathname } = new URL(value, 'http://localhost')
+    return pathname.includes('/api/whep')
+  } catch {
+    return value.includes('/api/whep')
+  }
+}
+
+/** ZLM 原生 WHEP 回放（app + stream 参数，无嵌套 RTSP） */
+export function isZlmWhepPlaybackUrl(url) {
+  if (!isWhepPlaybackUrl(url)) return false
+  try {
+    const parsed = new URL(url, 'http://localhost')
+    return parsed.searchParams.has('app') && parsed.searchParams.has('stream')
+  } catch {
+    return /[?&]app=/.test(url) && /[?&]stream=/.test(url)
+  }
+}
+
+/** 解析 ZLM 同源 HTTP 播放路径（开发走 /live 代理） */
+export function resolveZlmHttpPath(playbackUri, suffix) {
+  if (!isZlmWhepPlaybackUrl(playbackUri)) return ''
+  try {
+    const parsed = new URL(playbackUri, 'http://localhost')
+    const app = parsed.searchParams.get('app')
+    const stream = parsed.searchParams.get('stream')
+    if (!app || !stream) return ''
+    const path = `/${app}/${stream}${suffix}`
+    const base = getZlmFlvBaseUrl()
+    if (base) return `${base}${path}`
+    if (import.meta.env.DEV) return path
+    if (/^https?:\/\//i.test(playbackUri)) {
+      return `${new URL(playbackUri).origin}${path}`
+    }
+    return path
+  } catch {
+    return ''
+  }
+}
+
+/** 从 ZLM WHEP 地址解析 HTTP-FLV 相对路径 */
+export function resolveZlmFlvUrl(playbackUri) {
+  if (!isZlmWhepPlaybackUrl(playbackUri)) return ''
+  try {
+    const parsed = new URL(playbackUri, 'http://localhost')
+    const app = parsed.searchParams.get('app')
+    const stream = parsed.searchParams.get('stream')
+    if (!app || !stream) return ''
+    return `/${app}/${stream}.live.flv`
+  } catch {
+    return ''
+  }
+}
+
+/** 浏览器可播放的 FLV 地址 */
+export function resolveFlvPlaybackUrl(playbackUri) {
+  return resolveZlmHttpPath(playbackUri, '.live.flv')
+}
+
+/** 浏览器可播放的 HTTP-TS 地址 */
+export function resolveTsPlaybackUrl(playbackUri) {
+  return resolveZlmHttpPath(playbackUri, '.live.ts')
+}
+
+export function isDirectMediaUrl(url) {
+  if (!url || isRtspUrl(url) || isWhepPlaybackUrl(url)) return false
+  return /\.(mp4|m3u8|webm)(\?|$)/i.test(url)
+}
+
+/** @deprecated 使用 isDirectMediaUrl / isWhepPlaybackUrl */
+export function isBrowserPlayableMediaUrl(url) {
+  return isDirectMediaUrl(url)
+}
+
+/** 将绝对 WHEP 地址转为开发代理路径 /whep?... */
+export function normalizePlaybackUri(playbackUri) {
+  if (!playbackUri) return ''
+  if (playbackUri.startsWith('/whep')) return playbackUri
+  try {
+    const url = new URL(playbackUri)
+    if (url.pathname.includes('/api/whep')) {
+      return `/whep${url.search}`
+    }
+    if (playbackUri.startsWith('/')) return playbackUri
+  } catch {
+    /* 非标准 URL */
+  }
+  return playbackUri
+}
+
+/** 从 playbackUri 解析 RTSP 与拉流参数（支持纯 RTSP 或 WHEP 包装地址） */
+export function resolvePlaybackStream(playbackUri) {
+  const empty = { rtspUrl: '', streamOptions: 'rtptransport=tcp&timeout=60', playbackUri: '' }
+  if (!playbackUri) return empty
+
+  if (isRtspUrl(playbackUri)) {
+    return {
+      rtspUrl: playbackUri,
+      streamOptions: 'rtptransport=tcp&timeout=60',
+      playbackUri,
+    }
+  }
+
+  if (isWhepPlaybackUrl(playbackUri)) {
+    try {
+      const parsed = new URL(playbackUri, 'http://localhost')
+      const nested = parsed.searchParams.get('url')
+      const options = parsed.searchParams.get('options') || 'rtptransport=tcp&timeout=60'
+      if (nested) {
+        const rtspUrl = decodeURIComponent(nested)
+        if (isRtspUrl(rtspUrl)) {
+          return { rtspUrl, streamOptions: options, playbackUri }
+        }
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+
+  return { ...empty, playbackUri }
+}
+
+export function getPlaybackType(playbackUri) {
+  if (!playbackUri) return 'unknown'
+  if (resolvePlaybackStream(playbackUri).rtspUrl) return 'webrtc-streamer'
+  if (isZlmWhepPlaybackUrl(playbackUri)) return 'whep'
+  if (isDirectMediaUrl(playbackUri)) return 'direct'
+  return 'unknown'
+}
+
+export function maskPlaybackUri(url) {
+  if (!url) return ''
+  if (isRtspUrl(url)) return maskRtspCredentials(url)
+  try {
+    const parsed = new URL(url, 'http://localhost')
+    const nested = parsed.searchParams.get('url')
+    if (nested) {
+      const decoded = decodeURIComponent(nested)
+      const masked = maskRtspCredentials(decoded)
+      parsed.searchParams.set('url', masked)
+      return parsed.pathname.startsWith('/whep')
+        ? `/whep?${parsed.searchParams.toString()}`
+        : `${parsed.origin}${parsed.pathname}?${parsed.searchParams.toString()}`
+    }
+  } catch {
+    /* fall through */
+  }
+  return url
+}
+
+export function maskRtspCredentials(url) {
+  if (!url) return ''
+  return url.replace(/^(rtsp:\/\/)([^:]+):([^@]+)@/i, '$1$2:****@')
+}
+
+/** 从列表 playbackUri 提取 getPlayUrl 所需的 relativePath */
+export function resolvePlaybackRelativePath(playbackUri) {
+  if (!playbackUri) return ''
+  try {
+    const parsed = new URL(playbackUri)
+    return `${parsed.pathname}${parsed.search}`
+  } catch {
+    return playbackUri.startsWith('/') ? playbackUri : `/${playbackUri}`
+  }
+}
+
+/** getPlayUrl 响应：播放地址在 msg 字段（data 为 null） */
+export function parsePlayUrlResponse(res) {
+  if (!res) return ''
+  for (const value of [res.data, res.msg]) {
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (/^https?:\/\//i.test(trimmed)) return trimmed
+  }
+  return ''
+}
+
+/** 将 getPlayUrl 返回的地址转为播放器所需字段 */
+export function applyPlayUrlToRecording(record, playUrl) {
+  const stream = resolvePlaybackStream(playUrl)
+  return {
+    ...record,
+    playback_uri: normalizePlaybackUri(playUrl),
+    flv_uri: resolveFlvPlaybackUrl(playUrl),
+    ts_uri: resolveTsPlaybackUrl(playUrl),
+    rtsp_uri: stream.rtspUrl,
+    stream_options: stream.streamOptions,
+    playback_type: getPlaybackType(playUrl),
+  }
+}
+
+export function toViewVideoRecording(record, index = 0, cameraId = '') {
+  const playbackUri = record.playbackUri ?? ''
+  const sourceId = record.cameraId ?? cameraId
   return {
     id: `${record.cameraName}-${record.startTime}-${index}`,
-    source_id: record.cameraId,
+    source_id: sourceId,
     source_name: record.cameraName,
     describe: record.cameraName,
-    file_name: `${record.cameraName}_${record.startTime ?? ''}.mp4`,
-    video_record_type: 1,
-    file_size: record.fileSize ?? 0,
+    file_name: buildRecordingFileName(record.cameraName, record.startTime),
+    file_size: resolveRecordingFileSize(record),
     time_len: record.timeLen ?? 0,
-    analyse_status: record.synced ? 2 : 1,
-    file_path: record.playbackUri ?? '',
+    synced: Boolean(record.synced),
+    relative_path: resolvePlaybackRelativePath(playbackUri),
+    playback_uri: '',
+    flv_uri: '',
+    ts_uri: '',
+    rtsp_uri: '',
+    stream_options: 'rtptransport=tcp&timeout=60',
+    playback_type: 'unknown',
     startTime: record.startTime,
     endTime: record.endTime,
-    synced: record.synced,
   }
 }
 
@@ -309,12 +562,15 @@ export function toViewUserAccount(user) {
 
 export function toApiUserAccount(form) {
   const roleKey = USER_ROLE_VALUES[form.role] || form.role
-  return {
+  const payload = {
     username: form.username?.trim(),
     role: roleKey,
     email: form.email?.trim() || '',
     status: form.status || 'active',
-    passwordHash: form.password || form.passwordHash || '',
     regDate: form.regDate || new Date().toISOString().split('T')[0],
   }
+  if (form.id) payload.id = form.id
+  const pwd = form.password || form.passwordHash
+  if (pwd) payload.passwordHash = pwd
+  return payload
 }

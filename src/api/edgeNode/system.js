@@ -1,9 +1,5 @@
 import request from '@/utils/request'
 
-export function getSystemInfo() {
-  return request({ url: '/api/system/info', method: 'get' })
-}
-
 export function getSystemConfig() {
   return request({ url: '/api/system/config', method: 'get' })
 }

@@ -3,7 +3,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 // 创建 axios 实例
 const service = axios.create({
-  baseURL: '/', // 系统管理接口（default.md / OpenAPI 根路径：/login、/user、/role 等）
+  baseURL: '/', // 系统管理接口（/user、/role 等）；登录/登出走 /api/system/*
   timeout: 60000 // 请求超时时间
 })
 

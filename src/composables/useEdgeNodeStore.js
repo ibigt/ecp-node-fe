@@ -1,9 +1,8 @@
 import { ref, shallowRef, computed, onMounted, onUnmounted } from 'vue'
 import {
   getDashboardOverview,
-  getAlarmList,
+  getRecentAlerts,
   getCameraList,
-  getSystemInfo,
 } from '@/api/edgeNode'
 import {
   toViewNodeStats,
@@ -49,22 +48,18 @@ async function refreshEdgeData() {
   dataLoading.value = true
 
   try {
-    const [overviewRes, alertsRes, camerasRes, systemRes] = await Promise.allSettled([
+    const [overviewRes, alertsRes, camerasRes] = await Promise.allSettled([
       getDashboardOverview(),
-      getAlarmList({ current: 1, size: 20, confirmed: 0 }),
+      getRecentAlerts(),
       getCameraList({ current: 1, size: 100, keyword: '' }),
-      getSystemInfo(),
     ])
 
-    if (overviewRes.status === 'fulfilled' || systemRes.status === 'fulfilled') {
-      nodeStats.value = toViewNodeStats(
-        overviewRes.status === 'fulfilled' ? overviewRes.value?.data : {},
-        systemRes.status === 'fulfilled' ? systemRes.value?.data : {},
-      )
+    if (overviewRes.status === 'fulfilled') {
+      nodeStats.value = toViewNodeStats(overviewRes.value?.data)
     }
 
     if (alertsRes.status === 'fulfilled') {
-      const { records } = parsePageData(alertsRes.value)
+      const records = alertsRes.value?.data ?? []
       alarms.value = records.map(toViewAlarm)
     }
 

@@ -14,13 +14,6 @@
           </el-select>
         </div>
         <div class="filter-select-wrap">
-          <span class="filter-label">录制类型</span>
-          <el-select v-model="recordType" class="filter-select-el" placeholder="全部" clearable>
-            <el-option label="全天录制" :value="1" />
-            <el-option label="报警录制" :value="2" />
-          </el-select>
-        </div>
-        <div class="filter-select-wrap">
           <span class="filter-label">录制时段</span>
           <el-date-picker
             v-model="dateRange"
@@ -57,17 +50,10 @@
           </template>
         </el-table-column>
         <el-table-column prop="describe" label="通道名称" min-width="120" />
-        <el-table-column prop="file_name" label="视频名称" min-width="180" show-overflow-tooltip />
-        <el-table-column label="视频录制类型" min-width="120">
-          <template #default="{ row }">
-            <el-tag :type="row.video_record_type === 1 ? 'primary' : 'danger'" size="small" effect="plain">
-              {{ row.video_record_type === 1 ? '全天录制' : '报警录制' }}
-            </el-tag>
-          </template>
-        </el-table-column>
+        <el-table-column prop="file_name" label="视频名称" min-width="200" show-overflow-tooltip />
         <el-table-column label="视频大小" min-width="100">
           <template #default="{ row }">
-            {{ bytesToMegabytes(row.file_size) }}M
+            {{ formatFileSize(row.file_size) }}
           </template>
         </el-table-column>
         <el-table-column label="录制时长" min-width="100">
@@ -75,14 +61,14 @@
             {{ parseFloat(row.time_len || 0).toFixed(2) }}s
           </template>
         </el-table-column>
-        <el-table-column label="状态" min-width="100">
+        <el-table-column label="同步状态" min-width="100">
           <template #default="{ row }">
             <span
               class="opt-status"
-              :class="row.analyse_status === 2 ? 'opt-status--success' : row.analyse_status === 1 ? 'opt-status--pending' : ''"
+              :class="row.synced ? 'opt-status--success' : 'opt-status--pending'"
             >
               <span class="opt-status-dot"></span>
-              {{ statusMap[row.analyse_status] || '未分析' }}
+              {{ row.synced ? '已同步' : '未同步' }}
             </span>
           </template>
         </el-table-column>
@@ -108,9 +94,48 @@
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="视频录像" width="680px" destroy-on-close @closed="videoSrc = ''">
-      <div class="video-dialog-player">
-        <video v-if="videoSrc" :src="videoSrc" controls autoplay />
+    <el-dialog
+      v-model="dialogVisible"
+      title="录像回放"
+      width="720px"
+      destroy-on-close
+      @opened="startPlayback"
+      @closed="resetPlayback"
+    >
+      <div v-if="playbackItem" class="playback-dialog">
+        <div class="playback-meta">
+          <div><span class="meta-label">设备：</span>{{ playbackItem.source_name }}</div>
+          <div>
+            <span class="meta-label">时段：</span>
+            {{ formatRecordingTimeLabel(playbackItem.startTime) }}
+            —
+            {{ formatRecordingTimeLabel(playbackItem.endTime) }}
+          </div>
+          <div><span class="meta-label">时长：</span>{{ parseFloat(playbackItem.time_len || 0).toFixed(2) }}s</div>
+        </div>
+
+        <div v-loading="playbackLoading" :element-loading-text="playbackLoadingText" class="video-dialog-player">
+          <template
+            v-if="!playbackError && (playbackLoading || playbackItem.playback_type === 'webrtc-streamer' || playbackItem.playback_type === 'whep' || playbackItem.playback_type === 'direct' || playbackItem.playback_type === 'flv' || playbackItem.playback_type === 'ts')"
+          >
+            <video ref="videoRef" controls autoplay playsinline muted />
+            <div v-if="playbackItem.playback_type === 'webrtc-streamer'" class="playback-badge">WebRTC</div>
+            <div v-else-if="playbackItem.playback_type === 'whep'" class="playback-badge">WHEP</div>
+            <div v-else-if="playbackItem.playback_type === 'ts'" class="playback-badge">TS</div>
+            <div v-else-if="playbackItem.playback_type === 'flv'" class="playback-badge">FLV</div>
+            <p v-if="['webrtc-streamer', 'whep', 'flv', 'ts'].includes(playbackItem.playback_type)" class="playback-hint">
+              默认静音以支持自动播放，可点击播放器取消静音
+            </p>
+          </template>
+          <div v-else class="playback-fallback">
+            <el-icon :size="40"><VideoCamera /></el-icon>
+            <p class="playback-fallback-title">
+              {{ playbackError || '不支持的回放地址格式' }}
+            </p>
+            <p class="rtsp-url">{{ maskedPlaybackUri }}</p>
+            <el-button type="primary" @click="copyPlaybackUri">复制回放地址</el-button>
+          </div>
+        </div>
       </div>
       <template #footer>
         <el-button @click="dialogVisible = false">关闭</el-button>
@@ -122,17 +147,29 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { VideoCamera } from '@element-plus/icons-vue'
 import { useTableHeight } from '@/utils/useTableHeight'
-import { searchCameraRecordings, getCameraList } from '@/api/edgeNode'
-import { toViewVideoRecording, parsePageData, toViewCameraTerminal } from '@/api/edgeNode/adapters.js'
+import { searchCameraRecordings, getCameraList, getPlayUrl } from '@/api/edgeNode'
+import {
+  toViewVideoRecording,
+  parsePageData,
+  toViewCameraTerminal,
+  formatRecordingTimeLabel,
+  maskPlaybackUri,
+  parsePlayUrlResponse,
+  applyPlayUrlToRecording,
+} from '@/api/edgeNode/adapters.js'
+import { getWebRtcStreamerServerUrl } from '@/config/webrtcStreamer.js'
+import {
+  connectWebRtcStreamer,
+  disconnectWebRtcStreamer,
+  clearVideoElement,
+} from '@/utils/webrtcStreamerPlayer.js'
+import { connectFlvPlayback, disconnectFlvPlayback } from '@/utils/flvPlayer.js'
+import { connectWhepPlayback, disconnectWhepPlayback } from '@/utils/whepPlayer.js'
+import { connectZlmHttpFallback, disconnectZlmHttpPlayer } from '@/utils/zlmHttpPlayer.js'
 
 const tableHeight = useTableHeight(259)
-
-const statusMap = {
-  0: '不显示',
-  1: '未分析',
-  2: '已分析',
-}
 
 const pageSize = ref(10)
 const currentPage = ref(1)
@@ -142,11 +179,18 @@ const recordsList = ref([])
 const deviceList = ref([])
 
 const selectedSource = ref('')
-const recordType = ref(null)
 const dateRange = ref(null)
 const dialogVisible = ref(false)
-const videoSrc = ref('')
+const playbackItem = ref(null)
+const playbackLoading = ref(false)
+const playbackLoadingText = ref('正在连接回放流...')
+const playbackError = ref('')
+const videoRef = ref(null)
 const loading = ref(false)
+
+let webrtcStreamer = null
+let whepPeer = null
+let flvPlayer = null
 
 const totalItems = computed(() => recordsList.value.length)
 const startIndex = computed(() => (currentPage.value - 1) * pageSize.value)
@@ -154,25 +198,13 @@ const pagedRecords = computed(() =>
   recordsList.value.slice(startIndex.value, startIndex.value + pageSize.value),
 )
 
-function bytesToMegabytes(bytes) {
-  return (bytes / 1048576).toFixed(2)
-}
+const maskedPlaybackUri = computed(() =>
+  playbackItem.value ? maskPlaybackUri(playbackItem.value.playback_uri) : '',
+)
 
-function parseRecordTime(record) {
-  const fullMatch = record.file_name.match(/(\d{8})_(\d{6})/)
-  if (fullMatch) {
-    const d = fullMatch[1]
-    const t = fullMatch[2]
-    return new Date(
-      `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}`,
-    ).getTime()
-  }
-  const timeMatch = record.file_name.match(/_(\d{6})\.mp4$/)
-  if (timeMatch) {
-    const t = timeMatch[1]
-    return new Date(`2026-06-02T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}`).getTime()
-  }
-  return 0
+function formatFileSize(bytes) {
+  if (!bytes || bytes <= 0) return '-'
+  return `${(bytes / 1048576).toFixed(2)}M`
 }
 
 async function loadDeviceList() {
@@ -210,7 +242,9 @@ async function fetchRecordings() {
       endTime: toIsoRange(dateRange.value?.[1]),
       maxResults: 200,
     })
-    allRecords.value = (res?.data ?? []).map((r, i) => toViewVideoRecording(r, i))
+    allRecords.value = (res?.data ?? []).map((r, i) =>
+      toViewVideoRecording(r, i, selectedSource.value),
+    )
     applyFilter()
   } catch {
     /* request 拦截器已提示 */
@@ -218,26 +252,16 @@ async function fetchRecordings() {
     loading.value = false
   }
 }
+
 function applyFilter() {
   let filtered = [...allRecords.value]
-
-  if (selectedSource.value) {
-    filtered = filtered.filter((r) => r.source_id === selectedSource.value || !r.source_id)
-  }
-
-  if (recordType.value) {
-    filtered = filtered.filter((r) => r.video_record_type === recordType.value)
-  }
 
   if (dateRange.value?.[0] && dateRange.value?.[1]) {
     const start = new Date(dateRange.value[0]).getTime()
     const end = new Date(dateRange.value[1]).getTime()
     filtered = filtered.filter((r) => {
-      if (r.startTime) {
-        const ts = new Date(r.startTime).getTime()
-        return ts >= start && ts <= end
-      }
-      const ts = parseRecordTime(r)
+      if (!r.startTime) return true
+      const ts = new Date(r.startTime).getTime()
       return ts >= start && ts <= end
     })
   }
@@ -252,7 +276,6 @@ function handleQuery() {
 
 function handleReset() {
   selectedSource.value = deviceList.value[0]?.id ?? ''
-  recordType.value = null
   dateRange.value = null
   allRecords.value = []
   recordsList.value = []
@@ -264,8 +287,137 @@ function handleSizeChange() {
 }
 
 function handlePlay(item) {
-  videoSrc.value = item.file_path
+  playbackError.value = ''
+  playbackItem.value = { ...item }
   dialogVisible.value = true
+}
+
+async function startPlayback() {
+  if (!playbackItem.value) return
+
+  playbackLoading.value = true
+  playbackLoadingText.value = '正在获取播放地址...'
+  playbackError.value = ''
+
+  try {
+    const { source_id, relative_path } = playbackItem.value
+    if (!source_id || !relative_path) {
+      throw new Error('缺少摄像头或录像路径信息')
+    }
+
+    const playRes = await getPlayUrl({
+      cameraId: source_id,
+      relativePath: relative_path,
+    })
+    const playUrl = parsePlayUrlResponse(playRes)
+    if (!playUrl) {
+      throw new Error('未获取到播放地址')
+    }
+
+    playbackItem.value = applyPlayUrlToRecording(playbackItem.value, playUrl)
+
+    const { playback_type, rtsp_uri, stream_options } = playbackItem.value
+    playbackLoadingText.value =
+      playback_type === 'webrtc-streamer'
+        ? '正在通过 WebRTC-Streamer 拉取 RTSP 回放...'
+        : playback_type === 'whep'
+          ? '正在通过 WebRTC (WHEP) 连接回放...'
+          : playback_type === 'flv'
+            ? '正在加载 FLV 录像回放...'
+            : '正在加载...'
+
+    if (playback_type === 'webrtc-streamer') {
+      if (!videoRef.value) {
+        throw new Error('播放器初始化失败，请关闭后重试')
+      }
+      if (!rtsp_uri) {
+        throw new Error('无法从 playbackUri 解析 RTSP 地址')
+      }
+      disconnectWebRtcStreamer(webrtcStreamer)
+      webrtcStreamer = await connectWebRtcStreamer(
+        videoRef.value,
+        rtsp_uri,
+        getWebRtcStreamerServerUrl(),
+        stream_options,
+      )
+    } else if (playback_type === 'whep') {
+      if (!videoRef.value) {
+        throw new Error('播放器初始化失败，请关闭后重试')
+      }
+      if (!playbackItem.value.playback_uri) {
+        throw new Error('无法从 playbackUri 解析 WHEP 地址')
+      }
+      disconnectWhepPlayback(whepPeer)
+      try {
+        whepPeer = await connectWhepPlayback(videoRef.value, playbackItem.value.playback_uri)
+      } catch (whepErr) {
+        const { ts_uri, flv_uri } = playbackItem.value
+        if (!ts_uri && !flv_uri) throw whepErr
+        playbackLoadingText.value = 'WebRTC 失败，正在尝试 HTTP 流回放...'
+        disconnectWhepPlayback(whepPeer)
+        whepPeer = null
+        clearVideoElement(videoRef.value)
+        disconnectZlmHttpPlayer(flvPlayer)
+        const httpPlayback = await connectZlmHttpFallback(videoRef.value, {
+          tsUrl: ts_uri,
+          flvUrl: flv_uri,
+        })
+        flvPlayer = httpPlayback.player
+        playbackItem.value = { ...playbackItem.value, playback_type: httpPlayback.mode }
+      }
+    } else if (playback_type === 'flv') {
+      if (!videoRef.value) {
+        throw new Error('播放器初始化失败，请关闭后重试')
+      }
+      if (!playbackItem.value.flv_uri) {
+        throw new Error('无法从 playbackUri 解析 FLV 地址')
+      }
+      disconnectFlvPlayback(flvPlayer)
+      flvPlayer = await connectFlvPlayback(videoRef.value, playbackItem.value.flv_uri, {
+        retries: 1,
+      })
+    } else if (playback_type === 'direct' && videoRef.value) {
+      videoRef.value.src = playbackItem.value.playback_uri
+      await videoRef.value.play()
+    } else {
+      playbackError.value = '不支持的回放地址格式'
+    }
+  } catch (err) {
+    playbackError.value = err?.message || '回放加载失败'
+    disconnectWebRtcStreamer(webrtcStreamer)
+    webrtcStreamer = null
+    disconnectWhepPlayback(whepPeer)
+    whepPeer = null
+    disconnectZlmHttpPlayer(flvPlayer)
+    flvPlayer = null
+    clearVideoElement(videoRef.value)
+  } finally {
+    playbackLoading.value = false
+  }
+}
+
+function resetPlayback() {
+  disconnectWebRtcStreamer(webrtcStreamer)
+  webrtcStreamer = null
+  disconnectWhepPlayback(whepPeer)
+  whepPeer = null
+  disconnectZlmHttpPlayer(flvPlayer)
+  flvPlayer = null
+  clearVideoElement(videoRef.value)
+  playbackItem.value = null
+  playbackError.value = ''
+  playbackLoading.value = false
+}
+
+async function copyPlaybackUri() {
+  const url = playbackItem.value?.playback_uri
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('回放地址已复制')
+  } catch {
+    ElMessage.error('复制失败，请手动复制')
+  }
 }
 
 async function handleDelete(item) {
@@ -319,17 +471,88 @@ onMounted(loadDeviceList)
   min-height: 32px;
 }
 
+.playback-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.meta-label {
+  color: #1a2233;
+  font-weight: 500;
+}
+
 .video-dialog-player {
+  position: relative;
   width: 100%;
-  height: 360px;
-  background: #000;
+  min-height: 360px;
+  background: #0f172a;
   border-radius: 6px;
   overflow: hidden;
 
   video {
     width: 100%;
-    height: 100%;
+    height: 360px;
     object-fit: contain;
+    display: block;
   }
+}
+
+.playback-badge {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #86efac;
+  background: rgba(15, 23, 42, 0.75);
+}
+
+.playback-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  margin: 0;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.playback-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+  padding: 24px;
+  color: #e5e7eb;
+  text-align: center;
+  gap: 8px;
+}
+
+.playback-fallback-title {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: #f3f4f6;
+}
+
+.rtsp-url {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  max-width: 100%;
+  word-break: break-all;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d1d5db;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
 }
 </style>

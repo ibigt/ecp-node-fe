@@ -112,7 +112,6 @@ import {
   saveToken,
   saveUserInfo,
 } from '@/utils/userManager'
-import { encryptPassword } from '@/utils/passwordCrypto'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import './login.css'
 
@@ -167,16 +166,13 @@ async function handleSubmit() {
 
   loading.value = true
   try {
-    const { cipher, keyId } = await encryptPassword(password.value)
-
     const data = await login({
       username: username.value.trim(),
-      passwordCipher: cipher,
-      keyId,
+      password: password.value,
     })
 
     if (!isApiSuccess(data?.code)) {
-      throw new Error(data?.message || '登录失败，请检查账号密码')
+      throw new Error(data?.msg || data?.message || '登录失败，请检查账号密码')
     }
 
     const payload = data?.data || {}

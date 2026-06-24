@@ -1,1 +1,1 @@
-export { searchCameraRecordings } from './dataManagement.js'
+export { searchCameraRecordings, getPlayUrl } from './dataManagement.js'

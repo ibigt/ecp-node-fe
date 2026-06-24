@@ -2,6 +2,8 @@
  * 用户认证与本地存储
  */
 
+import { logout as logoutApi } from '@/api/auth'
+
 const STORAGE_KEYS = {
   TOKEN: 'modelCenter_token',
   USER_INFO: 'userInfo',
@@ -90,19 +92,7 @@ export async function logout() {
   if (!token) return
 
   try {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 10000)
-
-    await fetch('/logout', {
-      method: 'post',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      signal: controller.signal,
-    })
-
-    clearTimeout(timeoutId)
+    await logoutApi()
   } catch (error) {
     console.warn('[logout]', error.message)
   }

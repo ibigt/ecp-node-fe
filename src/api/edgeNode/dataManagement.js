@@ -9,6 +9,15 @@ export function searchCameraRecordings(data) {
   })
 }
 
+/** 根据列表中的 relativePath 获取可播放地址 */
+export function getPlayUrl(params) {
+  return request({
+    url: '/api/data/management/getPlayUrl',
+    method: 'get',
+    params,
+  })
+}
+
 /** 查询离线缓存状态 */
 export function getOfflineCacheStatus() {
   return request({ url: '/api/data/management/offline/cache/status', method: 'get' })
