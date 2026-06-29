@@ -80,7 +80,7 @@
 ```
 
 
-## 本地上传模型
+## 本地上传模型（支持部署yolo算法和纳管已有大模型）
 
 
 **接口地址**:`/api/ai/models/upload`
@@ -103,13 +103,13 @@
 
 | 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
 | -------- | -------- | ----- | -------- | -------- | ------ |
-|form|模型本地上传/注册|query|true|UploadModelForm|UploadModelForm|
-|&emsp;&emsp;file|上传文件（LLAMA_CPP 可不传）||false|string(binary)||
-|&emsp;&emsp;modelName|模型名称||false|string||
-|&emsp;&emsp;modelArch|模型架构类型||false|string||
-|&emsp;&emsp;deployType|部署类型：RKNN / LLAMA_CPP||false|string||
-|&emsp;&emsp;npuCore|NPU物理核心标识（RKNN时必填）||false|string||
-|&emsp;&emsp;apiEndpoint|API访问端点（LLAMA_CPP时必填）||false|string||
+|form|模型上传/纳管|query|true|UploadModelForm|UploadModelForm|
+|&emsp;&emsp;file|rknn文件（上传部署时必传，纳管时不传）||false|string(binary)||
+|&emsp;&emsp;modelName|模型名称||true|string||
+|&emsp;&emsp;modelArch|算法架构类型||true|string||
+|&emsp;&emsp;port|服务端口||false|integer(int32)||
+|&emsp;&emsp;labels|||false|string||
+|&emsp;&emsp;npuCore|||false|integer(int32)||
 
 
 **响应状态**:
@@ -202,12 +202,13 @@
 |&emsp;&emsp;&emsp;&emsp;modelName|模型文件名|string||
 |&emsp;&emsp;&emsp;&emsp;modelArch|推理算法框架类别|string||
 |&emsp;&emsp;&emsp;&emsp;size|文件大小规格说明|string||
-|&emsp;&emsp;&emsp;&emsp;npuCore|模型绑定调度的物理NPU核心（仅RKNN有效）|string||
 |&emsp;&emsp;&emsp;&emsp;filePath|本地存储中的文件路径|string||
-|&emsp;&emsp;&emsp;&emsp;deployType|部署类型：RKNN / LLAMA_CPP|string||
+|&emsp;&emsp;&emsp;&emsp;visionEncoderPath|视觉编码器文件路径|string||
 |&emsp;&emsp;&emsp;&emsp;apiEndpoint|API访问端点（LLAMA_CPP时有效）|string||
+|&emsp;&emsp;&emsp;&emsp;modelType|模型类型：视觉 / 非视觉|string||
+|&emsp;&emsp;&emsp;&emsp;port|服务端口|integer(int32)||
 |&emsp;&emsp;&emsp;&emsp;sourceType|算法来源（本地上传/中心下发）|string||
-|&emsp;&emsp;&emsp;&emsp;status|加载状态（部署中/已卸载）|string||
+|&emsp;&emsp;&emsp;&emsp;status|加载状态（部署中/运行中/已绑定）|string||
 |&emsp;&emsp;&emsp;&emsp;computeCost|推理算力开销|string||
 |&emsp;&emsp;&emsp;&emsp;throughput|推理吞吐延迟|string||
 |&emsp;&emsp;&emsp;&emsp;coreBinding|NPU 核心绑定|string||
@@ -237,10 +238,11 @@
 				"modelName": "",
 				"modelArch": "",
 				"size": "",
-				"npuCore": "",
 				"filePath": "",
-				"deployType": "",
+				"visionEncoderPath": "",
 				"apiEndpoint": "",
+				"modelType": "",
+				"port": 0,
 				"sourceType": "",
 				"status": "",
 				"computeCost": "",
@@ -264,6 +266,79 @@
 		"countId": "",
 		"pages": 0
 	}
+}
+```
+
+
+## 中心节点下发部署成功回调
+
+
+**接口地址**:`/api/ai/models/center-deploy`
+
+
+**请求方式**:`POST`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "modelName": "",
+  "appType": "AI模型",
+  "modelArch": "qwen3:8b",
+  "modelType": "",
+  "port": 0
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|centerDeployForm|中心节点部署回调|body|true|CenterDeployForm|CenterDeployForm|
+|&emsp;&emsp;modelName|应用名称||false|string||
+|&emsp;&emsp;appType|应用类型：AI模型 / 普通应用||false|string||
+|&emsp;&emsp;modelArch|算法架构类型||false|string||
+|&emsp;&emsp;modelType|模型类型：视觉 / 非视觉||false|string||
+|&emsp;&emsp;port|服务端口||false|integer(int32)||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": ""
 }
 ```
 
@@ -431,12 +506,13 @@
 |&emsp;&emsp;modelName|模型文件名|string||
 |&emsp;&emsp;modelArch|推理算法框架类别|string||
 |&emsp;&emsp;size|文件大小规格说明|string||
-|&emsp;&emsp;npuCore|模型绑定调度的物理NPU核心（仅RKNN有效）|string||
 |&emsp;&emsp;filePath|本地存储中的文件路径|string||
-|&emsp;&emsp;deployType|部署类型：RKNN / LLAMA_CPP|string||
+|&emsp;&emsp;visionEncoderPath|视觉编码器文件路径|string||
 |&emsp;&emsp;apiEndpoint|API访问端点（LLAMA_CPP时有效）|string||
+|&emsp;&emsp;modelType|模型类型：视觉 / 非视觉|string||
+|&emsp;&emsp;port|服务端口|integer(int32)||
 |&emsp;&emsp;sourceType|算法来源（本地上传/中心下发）|string||
-|&emsp;&emsp;status|加载状态（部署中/已卸载）|string||
+|&emsp;&emsp;status|加载状态（部署中/运行中/已绑定）|string||
 |&emsp;&emsp;computeCost|推理算力开销|string||
 |&emsp;&emsp;throughput|推理吞吐延迟|string||
 |&emsp;&emsp;coreBinding|NPU 核心绑定|string||
@@ -453,10 +529,11 @@
 			"modelName": "",
 			"modelArch": "",
 			"size": "",
-			"npuCore": "",
 			"filePath": "",
-			"deployType": "",
+			"visionEncoderPath": "",
 			"apiEndpoint": "",
+			"modelType": "",
+			"port": 0,
 			"sourceType": "",
 			"status": "",
 			"computeCost": "",
@@ -524,6 +601,7 @@
 |&emsp;&emsp;roiY|ROI起始Y (%)|number(double)||
 |&emsp;&emsp;roiW|ROI宽度 (%)|number(double)||
 |&emsp;&emsp;roiH|ROI高度 (%)|number(double)||
+|&emsp;&emsp;modelIds|算法ID|array|string|
 
 
 **响应示例**:
@@ -548,7 +626,8 @@
 			"roiX": 0,
 			"roiY": 0,
 			"roiW": 0,
-			"roiH": 0
+			"roiH": 0,
+			"modelIds": []
 		}
 	]
 }
@@ -631,6 +710,71 @@
 | 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
 | -------- | -------- | ----- | -------- | -------- | ------ |
 |modelId||path|true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": ""
+}
+```
+
+
+## 中心节点删除下发应用回调
+
+
+**接口地址**:`/api/ai/models/center-undeploy`
+
+
+**请求方式**:`DELETE`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "modelName": ""
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|centerUndeployForm|中心节点删除回调|body|true|CenterUndeployForm|CenterUndeployForm|
+|&emsp;&emsp;modelName|应用名称||false|string||
 
 
 **响应状态**:
@@ -853,7 +997,8 @@
   "roiX": 0,
   "roiY": 0,
   "roiW": 0,
-  "roiH": 0
+  "roiH": 0,
+  "modelIds": []
 }
 ```
 
@@ -880,6 +1025,104 @@
 |&emsp;&emsp;roiY|ROI起始Y (%)||false|number(double)||
 |&emsp;&emsp;roiW|ROI宽度 (%)||false|number(double)||
 |&emsp;&emsp;roiH|ROI高度 (%)||false|number(double)||
+|&emsp;&emsp;modelIds|算法ID||false|array|string|
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": ""
+}
+```
+
+
+## 更新视频终端关联算法
+
+
+**接口地址**:`/api/cameras/update/algorithm`
+
+
+**请求方式**:`PUT`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "id": "",
+  "name": "",
+  "cameraBrand": "HIKVISION",
+  "ip": "172.200.0.120",
+  "port": 554,
+  "username": "admin",
+  "password": "",
+  "streamType": "main",
+  "rtspUrl": "",
+  "resolution": "",
+  "status": "",
+  "streamUrl": "",
+  "roiX": 0,
+  "roiY": 0,
+  "roiW": 0,
+  "roiH": 0,
+  "modelIds": []
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|cameraTerminal|视频终端|body|true|CameraTerminal|CameraTerminal|
+|&emsp;&emsp;id|视频流通道唯一ID||false|string||
+|&emsp;&emsp;name|视频终端自定义名称||false|string||
+|&emsp;&emsp;cameraBrand|摄像头品牌（HIKVISION/DAHUA/GENERIC）||false|string||
+|&emsp;&emsp;ip|摄像头IP地址||false|string||
+|&emsp;&emsp;port|RTSP端口号||false|integer(int32)||
+|&emsp;&emsp;username|登录用户名||false|string||
+|&emsp;&emsp;password|登录密码||false|string||
+|&emsp;&emsp;streamType|取流通道（main:主码流, sub:子码流）||false|string||
+|&emsp;&emsp;rtspUrl|RTSP取流URL（自动拼接，前端无需传）||false|string||
+|&emsp;&emsp;resolution|画面网关物理分辨率||false|string||
+|&emsp;&emsp;status|链路网络连接状态（active/inactive）||false|string||
+|&emsp;&emsp;streamUrl|MJPEG 视频流播放地址（前端直接使用）||false|string||
+|&emsp;&emsp;roiX|ROI起始X (%)||false|number(double)||
+|&emsp;&emsp;roiY|ROI起始Y (%)||false|number(double)||
+|&emsp;&emsp;roiW|ROI宽度 (%)||false|number(double)||
+|&emsp;&emsp;roiH|ROI高度 (%)||false|number(double)||
+|&emsp;&emsp;modelIds|算法ID||false|array|string|
 
 
 **响应状态**:
@@ -948,7 +1191,8 @@
   "roiX": 0,
   "roiY": 0,
   "roiW": 0,
-  "roiH": 0
+  "roiH": 0,
+  "modelIds": []
 }
 ```
 
@@ -975,6 +1219,7 @@
 |&emsp;&emsp;roiY|ROI起始Y (%)||false|number(double)||
 |&emsp;&emsp;roiW|ROI宽度 (%)||false|number(double)||
 |&emsp;&emsp;roiH|ROI高度 (%)||false|number(double)||
+|&emsp;&emsp;modelIds|算法ID||false|array|string|
 
 
 **响应状态**:
@@ -1154,6 +1399,7 @@
 |&emsp;&emsp;&emsp;&emsp;roiY|ROI起始Y (%)|number(double)||
 |&emsp;&emsp;&emsp;&emsp;roiW|ROI宽度 (%)|number(double)||
 |&emsp;&emsp;&emsp;&emsp;roiH|ROI高度 (%)|number(double)||
+|&emsp;&emsp;&emsp;&emsp;modelIds|算法ID|array|string|
 |&emsp;&emsp;total||integer(int64)||
 |&emsp;&emsp;size||integer(int64)||
 |&emsp;&emsp;current||integer(int64)||
@@ -1191,7 +1437,8 @@
 				"roiX": 0,
 				"roiY": 0,
 				"roiW": 0,
-				"roiH": 0
+				"roiH": 0,
+				"modelIds": []
 			}
 		],
 		"total": 0,
@@ -1272,6 +1519,7 @@
 |&emsp;&emsp;roiY|ROI起始Y (%)|number(double)||
 |&emsp;&emsp;roiW|ROI宽度 (%)|number(double)||
 |&emsp;&emsp;roiH|ROI高度 (%)|number(double)||
+|&emsp;&emsp;modelIds|算法ID|array|string|
 
 
 **响应示例**:
@@ -1295,7 +1543,8 @@
 		"roiX": 0,
 		"roiY": 0,
 		"roiW": 0,
-		"roiH": 0
+		"roiH": 0,
+		"modelIds": []
 	}
 }
 ```
@@ -1401,6 +1650,160 @@
 ```
 
 
+## 查询可用算法
+
+
+**接口地址**:`/api/cameras/list/algorithm`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求参数**:
+
+
+暂无
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultListAiModel|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||array|AiModel|
+|&emsp;&emsp;id|模型服务唯一ID|string||
+|&emsp;&emsp;modelName|模型文件名|string||
+|&emsp;&emsp;modelArch|推理算法框架类别|string||
+|&emsp;&emsp;size|文件大小规格说明|string||
+|&emsp;&emsp;filePath|本地存储中的文件路径|string||
+|&emsp;&emsp;visionEncoderPath|视觉编码器文件路径|string||
+|&emsp;&emsp;apiEndpoint|API访问端点（LLAMA_CPP时有效）|string||
+|&emsp;&emsp;modelType|模型类型：视觉 / 非视觉|string||
+|&emsp;&emsp;port|服务端口|integer(int32)||
+|&emsp;&emsp;sourceType|算法来源（本地上传/中心下发）|string||
+|&emsp;&emsp;status|加载状态（部署中/运行中/已绑定）|string||
+|&emsp;&emsp;computeCost|推理算力开销|string||
+|&emsp;&emsp;throughput|推理吞吐延迟|string||
+|&emsp;&emsp;coreBinding|NPU 核心绑定|string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": [
+		{
+			"id": "",
+			"modelName": "",
+			"modelArch": "",
+			"size": "",
+			"filePath": "",
+			"visionEncoderPath": "",
+			"apiEndpoint": "",
+			"modelType": "",
+			"port": 0,
+			"sourceType": "",
+			"status": "",
+			"computeCost": "",
+			"throughput": "",
+			"coreBinding": ""
+		}
+	]
+}
+```
+
+
+## 算法识别摄像头
+
+
+**接口地址**:`/api/cameras/identify/algorithm`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded,application/json`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求示例**:
+
+
+```javascript
+{
+  "cameraId": "",
+  "modelId": "model-qwen-001",
+  "question": "",
+  "imageBase64": ""
+}
+```
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|assistantChatForm|智能助手对话请求|body|true|AssistantChatForm|AssistantChatForm|
+|&emsp;&emsp;cameraId|摄像头通道ID（可选）||false|string||
+|&emsp;&emsp;modelId|模型ID||false|string||
+|&emsp;&emsp;question|用户自然语言提问||false|string||
+|&emsp;&emsp;imageBase64|图片 Base64（前端抓帧后传入，不含 data:image 前缀）||false|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultListString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||array||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": []
+}
+```
+
+
 # 数据管理
 
 
@@ -1463,6 +1866,7 @@
 |code||integer(int32)|integer(int32)|
 |msg||string||
 |data||array|CameraRecordingVO|
+|&emsp;&emsp;cameraId||string||
 |&emsp;&emsp;cameraName|摄像头名称|string||
 |&emsp;&emsp;playbackUri|回放/下载 RTSP 地址|string||
 |&emsp;&emsp;startTime|录像开始时间|string||
@@ -1479,6 +1883,7 @@
 	"msg": "",
 	"data": [
 		{
+			"cameraId": "",
 			"cameraName": "",
 			"playbackUri": "",
 			"startTime": "",
@@ -1712,6 +2117,61 @@
 		"centerHost": "",
 		"latencyMs": 0
 	}
+}
+```
+
+
+## getPlayUrl
+
+
+**接口地址**:`/api/data/management/getPlayUrl`
+
+
+**请求方式**:`GET`
+
+
+**请求数据类型**:`application/x-www-form-urlencoded`
+
+
+**响应数据类型**:`*/*`
+
+
+**接口描述**:
+
+
+**请求参数**:
+
+
+| 参数名称 | 参数说明 | 请求类型    | 是否必须 | 数据类型 | schema |
+| -------- | -------- | ----- | -------- | -------- | ------ |
+|cameraId||query|true|string||
+|relativePath||query|true|string||
+
+
+**响应状态**:
+
+
+| 状态码 | 说明 | schema |
+| -------- | -------- | ----- | 
+|200|OK|CommonResultString|
+
+
+**响应参数**:
+
+
+| 参数名称 | 参数说明 | 类型 | schema |
+| -------- | -------- | ----- |----- | 
+|code||integer(int32)|integer(int32)|
+|msg||string||
+|data||string||
+
+
+**响应示例**:
+```javascript
+{
+	"code": 0,
+	"msg": "",
+	"data": ""
 }
 ```
 

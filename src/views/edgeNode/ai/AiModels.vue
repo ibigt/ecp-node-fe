@@ -86,38 +86,70 @@
       destroy-on-close
       @closed="resetUploadForm"
     >
+      <el-radio-group v-model="uploadMode" class="upload-mode">
+        <el-radio-button value="deploy">本地上传部署</el-radio-button>
+        <el-radio-button value="manage">纳管已有大模型</el-radio-button>
+      </el-radio-group>
+
       <p class="upload-desc">
-        上传本地 `.gguf` 格式的大语言模型文件，部署至边缘端推理服务。
+        {{
+          uploadMode === 'deploy'
+            ? '上传本地 .rknn 格式的模型文件，部署 YOLO 算法至边缘端 NPU 推理服务。'
+            : '纳管边缘端已运行的大模型服务，填写服务名称、架构类型及端口即可。'
+        }}
       </p>
 
-      <input ref="fileInputRef" type="file" accept=".gguf" style="display: none" @change="handleFileChange" />
+      <template v-if="uploadMode === 'deploy'">
+        <input ref="fileInputRef" type="file" accept=".rknn" style="display: none" @change="handleFileChange" />
 
-      <div class="upload-dropzone" @click="fileInputRef?.click()">
-        <el-icon :size="32"><Upload /></el-icon>
-        <span>{{ selectedFile ? selectedFile.name : '点击选择 .gguf 模型文件' }}</span>
-      </div>
+        <div class="upload-dropzone" @click="fileInputRef?.click()">
+          <el-icon :size="32"><Upload /></el-icon>
+          <span>{{ selectedFile ? selectedFile.name : '点击选择 .rknn 模型文件' }}</span>
+        </div>
+      </template>
 
       <el-form label-position="top">
-        <el-form-item label="服务名称">
-          <el-input v-model="uploadForm.modelName" placeholder="例如: Qwen2.5-VL-7B-Instruct.gguf" />
+        <el-form-item label="服务名称" required>
+          <el-input
+            v-model="uploadForm.modelName"
+            :placeholder="uploadMode === 'deploy' ? '例如: helmet_detect.rknn' : '例如: qwen3-8b'"
+          />
         </el-form-item>
-        <el-form-item label="算法架构">
-          <el-input v-model="uploadForm.modelArch" placeholder="例如: 人员安全帽防具检测" />
+        <el-form-item label="算法架构" required>
+          <el-input
+            v-model="uploadForm.modelArch"
+            :placeholder="uploadMode === 'deploy' ? '例如: YOLOv8' : '例如: qwen3:8b'"
+          />
         </el-form-item>
-        <el-form-item label="NPU 核心">
-          <el-select v-model="uploadForm.npuCore" style="width: 100%">
-            <el-option label="Core 0" value="Core 0" />
-            <el-option label="Core 1" value="Core 1" />
-            <el-option label="Core 2" value="Core 2" />
+        <el-form-item v-if="uploadMode === 'manage'" label="服务端口" required>
+          <el-input-number v-model="uploadForm.port" :min="1" :max="65535" controls-position="right" style="width: 100%" />
+        </el-form-item>
+        <el-form-item v-if="uploadMode === 'deploy'" label="NPU 核心">
+          <el-select v-model="uploadForm.npuCore" style="width: 100%" clearable placeholder="可选，默认自动分配">
+            <el-option label="Core 0" :value="0" />
+            <el-option label="Core 1" :value="1" />
+            <el-option label="Core 2" :value="2" />
           </el-select>
+        </el-form-item>
+        <el-form-item v-if="uploadMode === 'deploy'" label="检测标签">
+          <el-input
+            v-model="uploadForm.labels"
+            type="textarea"
+            :rows="2"
+            placeholder="可选，YOLO 检测类别标签，如 person,helmet"
+          />
         </el-form-item>
       </el-form>
 
-      <p v-if="uploadSuccess" class="upload-success">模型服务文件导入成功，NPU 驱动已重载。</p>
+      <p v-if="uploadSuccess" class="upload-success">
+        {{ uploadMode === 'deploy' ? '模型服务文件导入成功，NPU 驱动已重载。' : '大模型服务纳管成功。' }}
+      </p>
 
       <template #footer>
         <el-button @click="showUploadDialog = false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="handleDeploy">部署服务至芯片 NPU</el-button>
+        <el-button type="primary" :loading="uploading" @click="handleSubmit">
+          {{ uploadMode === 'deploy' ? '部署服务至芯片 NPU' : '纳管服务' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -138,6 +170,7 @@ const loading = ref(false)
 const uploading = ref(false)
 const uploadSuccess = ref(false)
 const showUploadDialog = ref(false)
+const uploadMode = ref('deploy')
 const fileInputRef = ref(null)
 const selectedFile = ref(null)
 const pagination = ref({ current: 1, size: 100, total: 0, pages: 0 })
@@ -145,7 +178,9 @@ const pagination = ref({ current: 1, size: 100, total: 0, pages: 0 })
 const uploadForm = ref({
   modelName: '',
   modelArch: '',
-  npuCore: 'Core 0',
+  port: null,
+  labels: '',
+  npuCore: null,
 })
 
 function openUploadDialog() {
@@ -153,22 +188,23 @@ function openUploadDialog() {
 }
 
 function resetUploadForm() {
+  uploadMode.value = 'deploy'
   selectedFile.value = null
-  uploadForm.value = { modelName: '', modelArch: '', npuCore: 'Core 0' }
+  uploadForm.value = { modelName: '', modelArch: '', port: null, labels: '', npuCore: null }
   uploadSuccess.value = false
   if (fileInputRef.value) fileInputRef.value.value = ''
 }
 
-function isGgufFile(file) {
-  return file.name.toLowerCase().endsWith('.gguf')
+function isRknnFile(file) {
+  return file.name.toLowerCase().endsWith('.rknn')
 }
 
 function handleFileChange(e) {
   const file = e.target.files?.[0]
   if (!file) return
 
-  if (!isGgufFile(file)) {
-    ElMessage.warning('仅支持上传 .gguf 格式的模型文件')
+  if (!isRknnFile(file)) {
+    ElMessage.warning('仅支持上传 .rknn 格式的模型文件')
     e.target.value = ''
     selectedFile.value = null
     return
@@ -205,28 +241,55 @@ function onPageSizeChange() {
   fetchModels()
 }
 
-async function handleDeploy() {
-  if (!selectedFile.value) {
-    ElMessage.warning('请先选择 .gguf 模型文件')
+async function handleSubmit() {
+  const { modelName, modelArch, port, labels, npuCore } = uploadForm.value
+  const name = modelName.trim()
+  const arch = modelArch.trim()
+
+  if (!name) {
+    ElMessage.warning('请填写服务名称')
     return
   }
-  if (!isGgufFile(selectedFile.value)) {
-    ElMessage.warning('仅支持上传 .gguf 格式的模型文件')
+  if (!arch) {
+    ElMessage.warning('请填写算法架构')
+    return
+  }
+
+  if (uploadMode.value === 'deploy') {
+    if (!selectedFile.value) {
+      ElMessage.warning('请先选择 .rknn 模型文件')
+      return
+    }
+    if (!isRknnFile(selectedFile.value)) {
+      ElMessage.warning('仅支持上传 .rknn 格式的模型文件')
+      return
+    }
+  } else if (port == null || port <= 0) {
+    ElMessage.warning('请填写有效的服务端口')
     return
   }
 
   uploading.value = true
   try {
-    const formData = new FormData()
-    formData.append('file', selectedFile.value)
-    formData.append('modelName', uploadForm.value.modelName || selectedFile.value.name)
-    formData.append('modelArch', uploadForm.value.modelArch || '自定义算法')
-    formData.append('deployType', 'RKNN')
-    formData.append('npuCore', uploadForm.value.npuCore)
+    const payload = {
+      modelName: name,
+      modelArch: arch,
+    }
+    if (uploadMode.value === 'deploy') {
+      payload.file = selectedFile.value
+      if (labels.trim()) payload.labels = labels.trim()
+      if (npuCore != null) payload.npuCore = npuCore
+    } else {
+      payload.port = port
+    }
 
-    await uploadModel(formData)
+    await uploadModel(payload)
     uploadSuccess.value = true
-    ElMessage.success('模型服务文件导入成功，NPU 驱动已重载。')
+    ElMessage.success(
+      uploadMode.value === 'deploy'
+        ? '模型服务文件导入成功，NPU 驱动已重载。'
+        : '大模型服务纳管成功。'
+    )
     await fetchModels()
     setTimeout(() => {
       showUploadDialog.value = false
@@ -257,6 +320,20 @@ onMounted(fetchModels)
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+.upload-mode {
+  display: flex;
+  width: 100%;
+  margin-bottom: 14px;
+
+  :deep(.el-radio-button) {
+    flex: 1;
+
+    .el-radio-button__inner {
+      width: 100%;
+    }
+  }
 }
 
 .upload-desc {

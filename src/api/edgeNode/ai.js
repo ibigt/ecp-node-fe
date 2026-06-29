@@ -4,12 +4,30 @@ export function getModelList(data) {
   return request({ url: '/api/ai/models/list', method: 'post', data })
 }
 
-export function uploadModel(formData) {
+/**
+ * 本地上传模型 / 纳管已有大模型
+ * @param {{ file?: File, modelName: string, modelArch: string, port?: number, labels?: string, npuCore?: number }} payload
+ */
+export function uploadModel(payload) {
+  const formData = new FormData()
+  if (payload.file) {
+    formData.append('file', payload.file)
+  }
+  formData.append('modelName', payload.modelName)
+  formData.append('modelArch', payload.modelArch)
+  if (payload.port != null && payload.port !== '') {
+    formData.append('port', String(payload.port))
+  }
+  if (payload.labels) {
+    formData.append('labels', payload.labels)
+  }
+  if (payload.npuCore != null && payload.npuCore !== '') {
+    formData.append('npuCore', String(payload.npuCore))
+  }
   return request({
     url: '/api/ai/models/upload',
     method: 'post',
     data: formData,
-    headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
 

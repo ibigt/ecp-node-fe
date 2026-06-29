@@ -112,7 +112,8 @@
 
           <div v-if="selectedCam" class="ms-video-preview home-video-preview">
             <img
-              :src="selectedCam.streamUrl || '/factory_surveillance.png'"
+              v-if="selectedCam.streamUrl"
+              :src="selectedCam.streamUrl"
               alt="实时监测画面"
               referrerpolicy="no-referrer"
             />

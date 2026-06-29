@@ -27,3 +27,27 @@ export function testCameraConnection(data) {
 export function getCameraStreamUrl(id) {
   return `/api/cameras/${id}/stream`
 }
+
+/** 查询可用于视频终端关联的算法列表 */
+export function getCameraAlgorithmList() {
+  return request({ url: '/api/cameras/list/algorithm', method: 'get' })
+}
+
+/** 更新视频终端关联算法 */
+export function updateCameraAlgorithm(data) {
+  return request({ url: '/api/cameras/update/algorithm', method: 'put', data })
+}
+
+/** 算法识别摄像头 */
+export function identifyCameraAlgorithm(data) {
+  return request({
+    url: '/api/cameras/identify/algorithm',
+    method: 'post',
+    data: {
+      cameraId: data.cameraId ?? '',
+      modelId: data.modelId ?? '',
+      question: data.question ?? '',
+      imageBase64: data.imageBase64 ?? '',
+    },
+  })
+}

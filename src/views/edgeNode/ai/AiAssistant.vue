@@ -22,7 +22,7 @@
           </el-form>
 
           <div class="ms-video-preview">
-            <img :src="videoPreviewSrc" alt="视频流画面" referrerpolicy="no-referrer" />
+            <img v-if="videoPreviewSrc" :src="videoPreviewSrc" alt="视频流画面" referrerpolicy="no-referrer" />
             <div
               style="
                 position: absolute;
@@ -297,11 +297,7 @@ function truncateEndpoint(url) {
   return `${url.slice(0, 18)}…${url.slice(-14)}`
 }
 
-const videoPreviewSrc = computed(() => {
-  const cam = chatCam.value
-  if (!cam) return '/factory_surveillance.png'
-  return cam.streamUrl || '/factory_surveillance.png'
-})
+const videoPreviewSrc = computed(() => chatCam.value?.streamUrl ?? '')
 
 watch(
   assistantCameras,
@@ -346,6 +342,9 @@ function scrollToBottom() {
 }
 
 async function captureFrameBase64() {
+  const src = videoPreviewSrc.value
+  if (!src) return ''
+
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -363,7 +362,7 @@ async function captureFrameBase64() {
       }
     }
     img.onerror = () => resolve('')
-    img.src = `${videoPreviewSrc.value}${videoPreviewSrc.value.includes('?') ? '&' : '?'}t=${Date.now()}`
+    img.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`
   })
 }
 

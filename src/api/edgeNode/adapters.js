@@ -180,8 +180,13 @@ export function toViewAlarm(record) {
 
 export function toViewCameraTerminal(cam) {
   if (!cam) return cam
-  const hasRoi = cam.roiX != null || cam.roiY != null
+  const hasRoi =
+    cam.roiX != null ||
+    cam.roiY != null ||
+    cam.roiW != null ||
+    cam.roiH != null
   const rtspDisplay = resolveRtspDisplayUrl(cam)
+  const modelIds = Array.isArray(cam.modelIds) ? [...cam.modelIds] : []
   return {
     id: cam.id,
     name: cam.name,
@@ -189,14 +194,27 @@ export function toViewCameraTerminal(cam) {
     streamUrl: normalizeStreamUrl(cam.streamUrl, cam.id),
     resolution: cam.resolution || '',
     status: cam.status,
-    roi: hasRoi ? [{ x: cam.roiX ?? 0, y: cam.roiY ?? 0, w: cam.roiW ?? 0, h: cam.roiH ?? 0 }] : [],
+    roi: hasRoi
+      ? [
+          {
+            x: cam.roiX ?? 0,
+            y: cam.roiY ?? 0,
+            w: cam.roiW ?? 0,
+            h: cam.roiH ?? 0,
+          },
+        ]
+      : [],
     cameraBrand: cam.cameraBrand,
     ip: cam.ip,
     port: cam.port,
     username: cam.username,
     password: cam.password,
     streamType: cam.streamType,
-    _raw: cam,
+    modelIds,
+    _raw: {
+      ...cam,
+      modelIds,
+    },
   }
 }
 
@@ -206,47 +224,41 @@ export function toApiCameraTerminal(viewCam, roi) {
   return {
     id: raw.id ?? viewCam.id,
     name: raw.name ?? viewCam.name,
-    cameraBrand: raw.cameraBrand ?? 'GENERIC',
-    ip: raw.ip ?? '',
-    port: raw.port ?? 554,
-    username: raw.username ?? '',
+    cameraBrand: raw.cameraBrand ?? viewCam.cameraBrand ?? 'GENERIC',
+    ip: raw.ip ?? viewCam.ip ?? '',
+    port: raw.port ?? viewCam.port ?? 554,
+    username: raw.username ?? viewCam.username ?? '',
     password: raw.password ?? '',
-    streamType: raw.streamType ?? 'main',
-    rtspUrl: raw.rtspUrl ?? viewCam.rtspUrl ?? '',
+    streamType: raw.streamType ?? viewCam.streamType ?? 'main',
+    rtspUrl: raw.rtspUrl ?? '',
     resolution: raw.resolution ?? viewCam.resolution ?? '',
     status: raw.status ?? viewCam.status ?? '',
-    streamUrl: raw.streamUrl ?? viewCam.streamUrl ?? '',
+    streamUrl: raw.streamUrl ?? '',
     roiX: roiBox?.x ?? raw.roiX ?? 0,
     roiY: roiBox?.y ?? raw.roiY ?? 0,
     roiW: roiBox?.w ?? raw.roiW ?? 0,
     roiH: roiBox?.h ?? raw.roiH ?? 0,
+    modelIds: viewCam.modelIds ?? raw.modelIds ?? [],
   }
 }
 
 export function toViewNetworkRealtime(item) {
-  const ipv4 = item.ipv4Addresses?.[0] ?? ''
-  const isUp = item.status === 'up'
   const isWireless = Boolean(item.wireless)
   const isCellular = item.name?.startsWith('ppp') || item.name?.startsWith('wwan')
+  const displayName = item.displayName || item.name
   return {
     id: item.name,
-    interface: item.name,
-    name: item.displayName || item.name,
+    name: displayName,
+    interfaceName: item.name,
+    wireless: isWireless,
     type: isWireless ? 'wireless' : isCellular ? 'cellular' : 'wired',
-    connected: isUp && Boolean(ipv4),
+    status: item.status ?? '',
+    isUp: item.status === 'up',
     mac: item.mac ?? '',
-    ip: ipv4,
-    netmask: '',
-    gateway: item.gateway ?? '',
-    net_type: ipv4 ? 1 : 0,
-    is_default: 0,
-    is_nat: 0,
-    dns1: '',
-    dns2: '',
-    isWireless,
     mtu: item.mtu,
     ipv4Addresses: item.ipv4Addresses ?? [],
     ipv6Addresses: item.ipv6Addresses ?? [],
+    gateway: item.gateway ?? '',
     loopback: item.loopback,
   }
 }
@@ -257,6 +269,7 @@ export function toViewAiModel(model, index = 0) {
     id: model.id,
     name: model.modelName ?? '',
     type: model.modelArch ?? '',
+    modelType: model.modelType ?? '',
     size: model.size ?? '-',
     npuCore: model.npuCore ?? '-',
     sourceType: model.sourceType ?? '-',
@@ -269,6 +282,147 @@ export function toViewAiModel(model, index = 0) {
     coreBinding: model.coreBinding ?? null,
     active: model.status === '运行中' || (model.status && model.status !== '已卸载'),
   }
+}
+
+/** /api/cameras/list/algorithm → 视频终端关联算法下拉选项 */
+export function toViewCameraAlgorithmOption(model) {
+  if (!model?.id) return null
+  const name = model.modelName ?? model.id
+  const modelType = model.modelType ?? ''
+  const modelArch = model.modelArch ?? ''
+  const suffix =
+    modelType && modelType !== name
+      ? modelType
+      : modelArch && modelArch !== name
+        ? modelArch
+        : ''
+  return {
+    id: model.id,
+    label: suffix ? `${name} (${suffix})` : name,
+    status: model.status ?? '',
+  }
+}
+
+/** /api/cameras/identify/algorithm → 识别结果展示项 */
+export function parseIdentifyAlgorithmResponse(data) {
+  if (!Array.isArray(data)) return []
+
+  const items = []
+  for (const entry of data) {
+    let parsed = entry
+    if (typeof entry === 'string') {
+      try {
+        parsed = JSON.parse(entry)
+      } catch {
+        if (entry.trim()) {
+          items.push({ type: 'text', text: entry.trim() })
+        }
+        continue
+      }
+    }
+
+    if (!parsed || typeof parsed !== 'object') continue
+
+    const modelId = parsed.model_id ?? parsed.modelId ?? ''
+    const results = Array.isArray(parsed.results) ? parsed.results : []
+
+    if (!results.length) {
+      const status = parsed.status ?? ''
+      items.push({
+        type: 'summary',
+        status,
+        modelId,
+        text:
+          status === 'success'
+            ? `识别成功${modelId ? `（${modelId}）` : ''}，暂无检测目标`
+            : status || '识别完成，暂无结果',
+      })
+      continue
+    }
+
+    for (const result of results) {
+      items.push({
+        type: 'detection',
+        modelId,
+        label: result.label ?? '-',
+        score: result.score,
+        classId: result.class_id ?? result.classId,
+        box: Array.isArray(result.box) ? result.box : [],
+      })
+    }
+  }
+
+  return items
+}
+
+export function formatIdentifyScore(score) {
+  if (score == null || Number.isNaN(Number(score))) return '-'
+  return `${(Number(score) * 100).toFixed(1)}%`
+}
+
+export function formatIdentifyBox(box) {
+  if (!Array.isArray(box) || box.length < 4) return '-'
+  return `[${box.map((n) => Math.round(Number(n) || 0)).join(', ')}]`
+}
+
+const IDENTIFY_BOX_COLORS = ['#22c55e', '#2563eb', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4']
+
+/** 在抓帧图上绘制检测框，返回 data URL */
+export function renderIdentifyResultImage(base64, detections) {
+  return new Promise((resolve) => {
+    const items = (detections ?? []).filter(
+      (item) => item?.type === 'detection' && Array.isArray(item.box) && item.box.length >= 4,
+    )
+    if (!base64 || !items.length) {
+      resolve('')
+      return
+    }
+
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        resolve('')
+        return
+      }
+
+      ctx.drawImage(img, 0, 0)
+      const lineWidth = Math.max(2, Math.round(canvas.width / 320))
+      const fontSize = Math.max(12, Math.round(canvas.width / 72))
+
+      items.forEach((item, index) => {
+        const [x1, y1, x2, y2] = item.box.map(Number)
+        const width = x2 - x1
+        const height = y2 - y1
+        if (width <= 0 || height <= 0) return
+
+        const color = IDENTIFY_BOX_COLORS[index % IDENTIFY_BOX_COLORS.length]
+        const label = `${item.label} ${formatIdentifyScore(item.score)}`
+
+        ctx.strokeStyle = color
+        ctx.lineWidth = lineWidth
+        ctx.strokeRect(x1, y1, width, height)
+
+        ctx.font = `600 ${fontSize}px sans-serif`
+        const textWidth = ctx.measureText(label).width
+        const padding = 4
+        const tagHeight = fontSize + padding * 2
+        const tagY = Math.max(0, y1 - tagHeight)
+
+        ctx.fillStyle = color
+        ctx.fillRect(x1, tagY, textWidth + padding * 2, tagHeight)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(label, x1 + padding, tagY + fontSize + padding / 2)
+      })
+
+      resolve(canvas.toDataURL('image/jpeg', 0.92))
+    }
+    img.onerror = () => resolve('')
+    img.src = `data:image/jpeg;base64,${base64}`
+  })
 }
 
 /** /api/ai/assistant/models 列表项 → 智能助手页面模型结构 */

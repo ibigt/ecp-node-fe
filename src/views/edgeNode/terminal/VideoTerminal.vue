@@ -28,10 +28,29 @@
             </template>
           </el-table-column>
           <el-table-column prop="rtspUrl" label="视频流网关 RTSP URL" min-width="220" show-overflow-tooltip />
-          <el-table-column prop="resolution" label="分辨率" min-width="110" />
-          <el-table-column label="关联算法数" min-width="110">
+          <el-table-column prop="resolution" label="分辨率" min-width="110">
             <template #default="{ row }">
-              <el-tag size="small" effect="plain">{{ row.algorithms?.length ?? 0 }} 类</el-tag>
+              {{ row.resolution || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="关联算法" min-width="220">
+            <template #default="{ row }">
+              <el-select
+                :model-value="row.modelIds?.[0]"
+                clearable
+                placeholder="选择关联算法"
+                style="width: 100%"
+                :loading="algorithmOptionsLoading"
+                :disabled="updatingAlgorithmId === row.id"
+                @update:model-value="(val) => handleAlgorithmChange(row, val)"
+              >
+                <el-option
+                  v-for="item in algorithmOptions"
+                  :key="item.id"
+                  :label="item.label"
+                  :value="item.id"
+                />
+              </el-select>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="140" align="right" fixed="right">
@@ -47,7 +66,7 @@
         <div class="ms-panel roi-panel">
           <div class="ms-section-title">
             <el-icon :size="16"><Scissor /></el-icon>
-            <span>检测区域 (ROI) 画框标定 - {{ activeCam?.name ?? '未选择' }}</span>
+            <span>检测区域 (ROI) 画框标定 - {{ activeCamBrandLabel }}</span>
           </div>
 
           <div
@@ -55,9 +74,12 @@
             style="cursor: crosshair; user-select: none"
           >
             <img
-              :src="activeCam?.streamUrl || '/factory_surveillance.png'"
+              v-if="activeCam?.streamUrl"
+              ref="previewImgRef"
+              :src="activeCam.streamUrl"
               alt="监控画面"
               referrerpolicy="no-referrer"
+              crossorigin="anonymous"
               style="opacity: 0.82; pointer-events: none"
             />
             <div class="roi-hint">RTSP 物理视频画面 · 鼠标拖动框定防区</div>
@@ -87,7 +109,42 @@
               X:{{ Math.round(drawingRoi.x) }}% Y:{{ Math.round(drawingRoi.y) }}%
               宽:{{ Math.round(drawingRoi.w) }}% 高:{{ Math.round(drawingRoi.h) }}%
             </span>
-            <el-button type="primary" size="small" @click="handleSaveRoi">保存防区</el-button>
+            <div class="roi-actions">
+              <el-button
+                size="small"
+                :loading="recognizing"
+                :disabled="!activeCam"
+                @click="handleRecognizeRoi"
+              >
+                识别
+              </el-button>
+              <el-button type="primary" size="small" :disabled="!activeCam" @click="handleSaveRoi">
+                保存防区
+              </el-button>
+            </div>
+          </div>
+
+          <div v-if="recognizeResult.length || recognizeResultImage" class="roi-recognize-preview">
+            <div class="roi-recognize-preview-title">识别结果</div>
+            <div v-if="recognizeResult.length" class="roi-recognize-result">
+              <div v-for="(item, index) in recognizeResult" :key="index" class="roi-recognize-item">
+                <template v-if="item.type === 'detection'">
+                  <span class="roi-recognize-line">
+                    <span class="roi-recognize-label">{{ item.label }}</span>
+                    <span class="roi-recognize-meta">
+                      置信度 {{ formatIdentifyScore(item.score) }} · 检测框 {{ formatIdentifyBox(item.box) }}
+                    </span>
+                  </span>
+                </template>
+                <span v-else>{{ item.text }}</span>
+              </div>
+            </div>
+            <img
+              v-if="recognizeResultImage"
+              :src="recognizeResultImage"
+              alt="识别结果"
+              class="roi-recognize-preview-img"
+            />
           </div>
 
           <p v-if="roiSuccess" class="roi-success">防区标定参数应用成功</p>
@@ -174,8 +231,20 @@ import {
   deleteCamera,
   getCameraList,
   testCameraConnection,
+  getCameraAlgorithmList,
+  updateCameraAlgorithm,
+  identifyCameraAlgorithm,
 } from '@/api/edgeNode'
-import { toViewCameraTerminal, toApiCameraTerminal, parsePageData } from '@/api/edgeNode/adapters.js'
+import {
+  toViewCameraTerminal,
+  toApiCameraTerminal,
+  parsePageData,
+  toViewCameraAlgorithmOption,
+  parseIdentifyAlgorithmResponse,
+  formatIdentifyScore,
+  formatIdentifyBox,
+  renderIdentifyResultImage,
+} from '@/api/edgeNode/adapters.js'
 
 const tableHeight = useTableHeight(259)
 const router = useRouter()
@@ -187,6 +256,7 @@ const roiSuccess = ref(false)
 const drawingRoi = ref({ x: 10, y: 15, w: 80, h: 75 })
 const isDrawing = ref(false)
 const svgRef = ref(null)
+const previewImgRef = ref(null)
 
 const showAddScene = ref(false)
 const newSceneName = ref('')
@@ -201,6 +271,19 @@ const newStreamType = ref('main')
 const testingConnection = ref(false)
 const testResult = ref('')
 const testSuccess = ref(false)
+
+const algorithmOptions = ref([])
+const algorithmOptionsLoading = ref(false)
+const updatingAlgorithmId = ref('')
+const recognizing = ref(false)
+const recognizeResult = ref([])
+const recognizeResultImage = ref('')
+
+const CAMERA_BRAND_LABEL = {
+  HIKVISION: '海康威视',
+  DAHUA: '大华',
+  GENERIC: '通用 RTSP',
+}
 
 function buildCameraTestPayload() {
   return {
@@ -268,6 +351,12 @@ async function handleTestConnection() {
 
 const activeCam = computed(() => cameraStreams.value.find((c) => c.id === selectedCamId.value))
 
+const activeCamBrandLabel = computed(() => {
+  if (!activeCam.value) return '未选择'
+  const brand = activeCam.value.cameraBrand
+  return CAMERA_BRAND_LABEL[brand] ?? activeCam.value.name ?? '未选择'
+})
+
 watch(
   cameraStreams,
   (streams) => {
@@ -283,6 +372,8 @@ watch(
 
 function selectCam(id) {
   selectedCamId.value = id
+  recognizeResult.value = []
+  recognizeResultImage.value = ''
   const cam = cameraStreams.value.find((c) => c.id === id)
   if (cam?.roi?.length) {
     drawingRoi.value = { ...cam.roi[0] }
@@ -322,10 +413,139 @@ async function fetchCameras() {
     const res = await getCameraList({ current: 1, size: 100, keyword: '' })
     const { records } = parsePageData(res)
     setCameraStreams(records.map(toViewCameraTerminal))
+    syncActiveCameraFromList()
   } catch {
     /* request 拦截器已提示 */
   } finally {
     loading.value = false
+  }
+}
+
+function syncActiveCameraFromList() {
+  if (!cameraStreams.value.length) {
+    selectedCamId.value = ''
+    return
+  }
+
+  const cam =
+    cameraStreams.value.find((item) => item.id === selectedCamId.value) ??
+    cameraStreams.value[0]
+
+  selectedCamId.value = cam.id
+
+  if (!isDrawing.value && cam.roi?.length) {
+    drawingRoi.value = { ...cam.roi[0] }
+  }
+}
+
+async function fetchAlgorithmOptions() {
+  algorithmOptionsLoading.value = true
+  try {
+    const res = await getCameraAlgorithmList()
+    const list = Array.isArray(res?.data) ? res.data : []
+    algorithmOptions.value = list.map(toViewCameraAlgorithmOption).filter(Boolean)
+  } catch {
+    algorithmOptions.value = []
+  } finally {
+    algorithmOptionsLoading.value = false
+  }
+}
+
+async function handleAlgorithmChange(row, modelId) {
+  const previousModelIds = [...(row.modelIds ?? [])]
+  const nextModelIds = modelId ? [modelId] : []
+
+  if (previousModelIds[0] === nextModelIds[0]) return
+
+  patchCameraModelIds(row.id, nextModelIds)
+  updatingAlgorithmId.value = row.id
+  try {
+    await updateCameraAlgorithm(buildUpdateAlgorithmPayload(row, nextModelIds))
+    ElMessage.success('关联算法已更新')
+  } catch {
+    patchCameraModelIds(row.id, previousModelIds)
+  } finally {
+    updatingAlgorithmId.value = ''
+  }
+}
+
+function patchCameraModelIds(cameraId, modelIds) {
+  setCameraStreams((list) =>
+    list.map((cam) => {
+      if (cam.id !== cameraId) return cam
+      const next = { ...cam, modelIds: [...modelIds] }
+      if (next._raw) {
+        next._raw = { ...next._raw, modelIds: [...modelIds] }
+      }
+      return next
+    }),
+  )
+}
+
+function buildUpdateAlgorithmPayload(row, modelIds) {
+  const cam = cameraStreams.value.find((item) => item.id === row.id) ?? row
+  return {
+    ...toApiCameraTerminal(cam),
+    modelIds: [...modelIds],
+  }
+}
+
+function capturePreviewImageBase64() {
+  const img = previewImgRef.value
+  if (!img || !img.complete || !img.naturalWidth) return ''
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(img, 0, 0)
+  try {
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+    return dataUrl.replace(/^data:image\/\w+;base64,/, '')
+  } catch {
+    return ''
+  }
+}
+
+async function handleRecognizeRoi() {
+  if (!activeCam.value) {
+    ElMessage.warning('请先选择视频终端')
+    return
+  }
+  if (!activeCam.value.modelIds?.length) {
+    ElMessage.warning('请先在列表中为该终端关联算法')
+    return
+  }
+
+  const imageBase64 = capturePreviewImageBase64()
+  if (!imageBase64) {
+    ElMessage.warning('当前画面尚未加载，请稍后再试')
+    return
+  }
+
+  recognizing.value = true
+  recognizeResult.value = []
+  recognizeResultImage.value = ''
+  try {
+    const res = await identifyCameraAlgorithm({
+      cameraId: activeCam.value.id,
+      modelId: activeCam.value.modelIds[0],
+      question: '',
+      imageBase64,
+    })
+    recognizeResult.value = parseIdentifyAlgorithmResponse(res?.data)
+    const detections = recognizeResult.value.filter((item) => item.type === 'detection')
+    if (detections.length) {
+      recognizeResultImage.value = await renderIdentifyResultImage(imageBase64, recognizeResult.value)
+      ElMessage.success('识别完成')
+    } else if (recognizeResult.value.length) {
+      ElMessage.info(recognizeResult.value[0]?.text || '识别完成，暂无结果')
+    } else {
+      ElMessage.info('识别完成，暂无结果')
+    }
+  } catch {
+    /* request 拦截器已提示 */
+  } finally {
+    recognizing.value = false
   }
 }
 
@@ -393,7 +613,10 @@ function goSplitScreen() {
   router.push('/terminal/video/split')
 }
 
-onMounted(fetchCameras)
+onMounted(() => {
+  fetchCameras()
+  fetchAlgorithmOptions()
+})
 </script>
 
 <style scoped lang="scss">
@@ -438,10 +661,72 @@ onMounted(fetchCameras)
   margin-top: 12px;
 }
 
+.roi-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .roi-coords {
   font-size: 10px;
   font-family: ui-monospace, monospace;
   color: #94a3b8;
+}
+
+.roi-recognize-preview {
+  margin-top: 12px;
+  width: 50%;
+}
+
+.roi-recognize-preview-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.roi-recognize-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  margin-top: 8px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: #0f172a;
+}
+
+.roi-recognize-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.08);
+  color: #1e40af;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.roi-recognize-item {
+  min-width: 0;
+}
+
+.roi-recognize-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roi-recognize-label {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.roi-recognize-meta {
+  font-size: 11px;
+  color: #475569;
+  font-family: ui-monospace, monospace;
 }
 
 .roi-success {
