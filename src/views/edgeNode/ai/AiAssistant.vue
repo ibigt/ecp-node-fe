@@ -10,7 +10,13 @@
 
           <el-form class="cam-channel-form" label-position="left" label-width="auto">
             <el-form-item label="切换监控通道">
-              <el-select v-model="chatCamId" class="cam-channel-select">
+              <el-select
+                v-model="chatCamId"
+                class="cam-channel-select"
+                :loading="camerasLoading"
+                placeholder="请选择监控通道"
+                no-data-text="暂无可用视频终端"
+              >
                 <el-option
                   v-for="cam in assistantCameras"
                   :key="cam.id"
@@ -223,11 +229,12 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { VideoCamera, Monitor, Cpu, Promotion, VideoPlay, VideoPause } from '@element-plus/icons-vue'
 import RoiOverlay from '@/components/RoiOverlay.vue'
 import { ElMessage } from 'element-plus'
-import { getAssistantModels, getAssistantCameras, stopGuardMonitoring as stopGuardApi, getActiveGuardCameras } from '@/api/edgeNode'
+import { getAssistantModels, getCameraList, stopGuardMonitoring as stopGuardApi, getActiveGuardCameras } from '@/api/edgeNode'
 import { streamAssistantChat, streamGuardMonitoring } from '@/api/edgeNode/sseChat.js'
-import { toViewAssistantModel, toViewCameraTerminal } from '@/api/edgeNode/adapters.js'
+import { parsePageData, toViewAssistantModel, toViewCameraTerminal } from '@/api/edgeNode/adapters.js'
 
 const assistantCameras = ref([])
+const camerasLoading = ref(false)
 
 const chatCamId = ref('')
 const chatMode = ref('instant')
@@ -310,14 +317,19 @@ watch(
 )
 
 async function loadCameras() {
+  camerasLoading.value = true
   try {
-    const res = await getAssistantCameras()
-    assistantCameras.value = (res?.data ?? []).map(toViewCameraTerminal)
+    const res = await getCameraList({ current: 1, size: 100, keyword: '' })
+    const { records } = parsePageData(res)
+    assistantCameras.value = records.map(toViewCameraTerminal)
     if (assistantCameras.value.length && !chatCamId.value) {
       chatCamId.value = assistantCameras.value[0].id
     }
   } catch {
+    assistantCameras.value = []
     /* request 拦截器已提示 */
+  } finally {
+    camerasLoading.value = false
   }
 }
 
