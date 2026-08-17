@@ -135,20 +135,117 @@ function trimAlertName(name) {
   return text.replace(/^[，,、\s]+/, '').trim() || text
 }
 
-/** yoloBoxJson → 百分比 ROI 框 { x, y, w, h } */
-export function parseYoloBoxJson(json) {
-  if (json == null || json === '') return null
-  try {
-    const obj = typeof json === 'string' ? JSON.parse(json) : json
-    const x = obj.roiX ?? obj.x
-    const y = obj.roiY ?? obj.y
-    const w = obj.roiW ?? obj.w
-    const h = obj.roiH ?? obj.h
-    if ([x, y, w, h].some((v) => v == null || Number.isNaN(Number(v)))) return null
-    return { x: Number(x), y: Number(y), w: Number(w), h: Number(h) }
-  } catch {
-    return null
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function parseDetectionImageSize(value) {
+  if (Array.isArray(value) && value.length >= 2) {
+    const [width, height] = value.map(Number)
+    return width > 0 && height > 0 ? { width, height } : null
   }
+  if (value && typeof value === 'object') {
+    const width = Number(value.width ?? value.w)
+    const height = Number(value.height ?? value.h)
+    return width > 0 && height > 0 ? { width, height } : null
+  }
+  return null
+}
+
+function parseDetectionBox(raw, fallbackLabel = '', parentImageSize = null) {
+  if (!raw) return null
+
+  let x
+  let y
+  let w
+  let h
+  let xyxy = null
+  let coordinatesArePixels = false
+  const imageSize = parseDetectionImageSize(raw.image_size ?? raw.imageSize) ?? parentImageSize
+  if (Array.isArray(raw) && raw.length >= 4) {
+    ;[x, y, w, h] = raw
+  } else if (typeof raw === 'object') {
+    x = raw.roiX ?? raw.x ?? raw.left
+    y = raw.roiY ?? raw.y ?? raw.top
+    w = raw.roiW ?? raw.w ?? raw.width
+    h = raw.roiH ?? raw.h ?? raw.height
+
+    // 常见算法回传的 bbox_xyxy/box 数组为原图像素 [x1, y1, x2, y2]。
+    xyxy = raw.bbox_xyxy ?? raw.bboxXyxy ?? raw.box
+    if ([x, y, w, h].some((value) => value == null) && Array.isArray(xyxy)) {
+      const [x1, y1, x2, y2] = xyxy
+      x = x1
+      y = y1
+      w = Number(x2) - Number(x1)
+      h = Number(y2) - Number(y1)
+      coordinatesArePixels = Boolean(imageSize)
+    }
+  }
+
+  let values = [x, y, w, h].map(Number)
+  if (values.some((value) => !Number.isFinite(value))) return null
+
+  // 存在 image_size 时，将 bbox_xyxy 的原图像素坐标换算为百分比。
+  if (coordinatesArePixels) {
+    values = [
+      (values[0] / imageSize.width) * 100,
+      (values[1] / imageSize.height) * 100,
+      (values[2] / imageSize.width) * 100,
+      (values[3] / imageSize.height) * 100,
+    ]
+  }
+
+  // 同时兼容 0-1 归一化坐标和接口约定的 0-100 百分比坐标。
+  const scale = Math.max(...values.map(Math.abs)) <= 1 ? 100 : 1
+  const normalizedX = clamp(values[0] * scale, 0, 100)
+  const normalizedY = clamp(values[1] * scale, 0, 100)
+  const normalizedW = clamp(values[2] * scale, 0, 100 - normalizedX)
+  const normalizedH = clamp(values[3] * scale, 0, 100 - normalizedY)
+  if (normalizedW <= 0 || normalizedH <= 0) return null
+
+  const label = String(raw.label ?? raw.name ?? raw.className ?? fallbackLabel ?? '').trim()
+  const scoreValue = raw.confidence ?? raw.score
+  const score = Number(scoreValue)
+  const scoreLabel = scoreValue != null && Number.isFinite(score)
+    ? ` ${(score <= 1 ? score * 100 : score).toFixed(1)}%`
+    : ''
+
+  return {
+    x: normalizedX,
+    y: normalizedY,
+    w: normalizedW,
+    h: normalizedH,
+    label,
+    displayLabel: `${label}${label ? scoreLabel : ''}`,
+  }
+}
+
+/** boxJson/yoloBoxJson → 百分比检测框数组，兼容单框、多框和常见 YOLO 结构。 */
+export function parseYoloBoxes(json, fallbackLabel = '') {
+  if (json == null || json === '') return []
+  try {
+    const parsed = typeof json === 'string' ? JSON.parse(json) : json
+    const imageSize = parseDetectionImageSize(parsed?.image_size ?? parsed?.imageSize)
+    let candidates
+    if (Array.isArray(parsed)) {
+      candidates = parsed.length >= 4 && parsed.slice(0, 4).every((value) => Number.isFinite(Number(value)))
+        ? [parsed]
+        : parsed
+    } else {
+      candidates = parsed?.boxes ?? parsed?.detections ?? parsed?.results ?? [parsed]
+    }
+    if (!Array.isArray(candidates)) candidates = [candidates]
+    return candidates
+      .map((box) => parseDetectionBox(box, fallbackLabel, imageSize))
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+/** 兼容原有单框调用方。 */
+export function parseYoloBoxJson(json) {
+  return parseYoloBoxes(json)[0] ?? null
 }
 
 export function isAlarmConfirmed(confirmed) {
@@ -158,6 +255,8 @@ export function isAlarmConfirmed(confirmed) {
 export function toViewAlarm(record) {
   if (!record) return record
   const snapshotUrl = resolveAlarmSnapshot(record)
+  const boxJson = record.boxJson ?? record.yoloBoxJson
+  const detectionBoxes = parseYoloBoxes(boxJson, trimAlertName(record.alertName))
   return {
     id: record.id,
     cameraId: record.cameraId,
@@ -169,8 +268,10 @@ export function toViewAlarm(record) {
     snapshotPath: resolveSnapshotUrl(record.snapshotPath),
     snapshotData: record.snapshotData ?? '',
     snapshotUrl,
-    yoloBoxJson: record.yoloBoxJson,
-    roiBox: parseYoloBoxJson(record.yoloBoxJson),
+    boxJson,
+    yoloBoxJson: record.yoloBoxJson ?? boxJson,
+    detectionBoxes,
+    roiBox: detectionBoxes[0] ?? null,
     confirmed: record.confirmed,
     isConfirmed: isAlarmConfirmed(record.confirmed),
     ai_file: snapshotUrl,

@@ -64,12 +64,11 @@
             </span>
           </div>
             <div v-if="getImageUrl(item)" class="alarm-card-preview">
-            <img
+            <AlarmSnapshot
               :src="getImageUrl(item)"
               alt="抓拍画面"
-              referrerpolicy="no-referrer"
+              :boxes="item.detectionBoxes"
             />
-            <RoiOverlay :roi="item.roiBox" />
           </div>
           <div v-else class="alarm-card-preview alarm-no-image">暂无抓拍图</div>
           <div v-if="item.isConfirmed" class="alarm-confirmed-tag">已核销</div>
@@ -105,13 +104,12 @@
       <template v-if="selectedForm">
         <div class="detail-grid">
           <div class="detail-preview">
-            <img
+            <AlarmSnapshot
               v-if="getImageUrl(selectedForm)"
               :src="getImageUrl(selectedForm)"
               alt="抓拍详情"
-              referrerpolicy="no-referrer"
+              :boxes="selectedForm.detectionBoxes"
             />
-            <RoiOverlay v-if="getImageUrl(selectedForm)" :roi="selectedForm.roiBox" />
             <div v-else class="alarm-no-image">暂无抓拍图</div>
           </div>
 
@@ -136,11 +134,15 @@
               <span class="detail-label">算法标识:</span>
               <span class="detail-value detail-value--mono">{{ selectedForm.algorithm || '--' }}</span>
             </div>
-            <div v-if="selectedForm.roiBox" class="detail-field">
-              <span class="detail-label">检测区域 (ROI):</span>
-              <span class="detail-value detail-value--mono">
-                X {{ selectedForm.roiBox.x.toFixed(1) }}% · Y {{ selectedForm.roiBox.y.toFixed(1) }}% ·
-                W {{ selectedForm.roiBox.w.toFixed(1) }}% · H {{ selectedForm.roiBox.h.toFixed(1) }}%
+            <div v-if="selectedForm.detectionBoxes.length" class="detail-field">
+              <span class="detail-label">检测框 ({{ selectedForm.detectionBoxes.length }}):</span>
+              <span
+                v-for="(box, index) in selectedForm.detectionBoxes"
+                :key="index"
+                class="detail-value detail-value--mono"
+              >
+                #{{ index + 1 }} X {{ box.x.toFixed(1) }}% · Y {{ box.y.toFixed(1) }}% ·
+                W {{ box.w.toFixed(1) }}% · H {{ box.h.toFixed(1) }}%
               </span>
             </div>
           </div>
@@ -181,7 +183,7 @@ import {
   resolveAlarmSnapshot,
 } from '@/api/edgeNode/adapters.js'
 import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
-import RoiOverlay from '@/components/RoiOverlay.vue'
+import AlarmSnapshot from '@/components/AlarmSnapshot.vue'
 
 const { refreshEdgeData } = useEdgeNodeStore()
 
@@ -467,11 +469,6 @@ async function handleOpenDetail(item) {
   background: #0f172a;
   overflow: hidden;
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
 }
 
 .alarm-no-image {
@@ -499,11 +496,6 @@ async function handleOpenDetail(item) {
   border-radius: 6px;
   overflow: hidden;
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
 }
 
 .detail-meta {
