@@ -206,9 +206,10 @@ function parseDetectionBox(raw, fallbackLabel = '', parentImageSize = null) {
   const label = String(raw.label ?? raw.name ?? raw.className ?? fallbackLabel ?? '').trim()
   const scoreValue = raw.confidence ?? raw.score
   const score = Number(scoreValue)
-  const scoreLabel = scoreValue != null && Number.isFinite(score)
-    ? ` ${(score <= 1 ? score * 100 : score).toFixed(1)}%`
-    : ''
+  const scorePercent = scoreValue != null && Number.isFinite(score)
+    ? (score <= 1 ? score * 100 : score)
+    : null
+  const scoreLabel = scorePercent != null ? ` ${scorePercent.toFixed(1)}%` : ''
 
   return {
     x: normalizedX,
@@ -216,6 +217,7 @@ function parseDetectionBox(raw, fallbackLabel = '', parentImageSize = null) {
     w: normalizedW,
     h: normalizedH,
     label,
+    score: scorePercent,
     displayLabel: `${label}${label ? scoreLabel : ''}`,
   }
 }

@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
   const backendTarget = env.VITE_API_PROXY_TARGET || 'http://172.171.113.88:8088'
 
   /** 边缘节点接口（/api/*） */
-  const edgeNodeTarget = env.VITE_EDGE_NODE_API_PROXY_TARGET || 'http://172.171.113.84:8090'
+  const edgeNodeTarget = env.VITE_EDGE_NODE_API_PROXY_TARGET || 'http://172.171.113.37:8099'
 
   /** WebRTC-Streamer（RTSP 转 WebRTC，默认 :8000） */
   const webrtcStreamerTarget =

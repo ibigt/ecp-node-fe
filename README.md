@@ -42,6 +42,6 @@ docker run -p 8080:80 zce-edge-node-fe
 |------|------|--------|
 | `VITE_DEV_PORT` | 开发端口 | `3005` |
 | `VITE_API_PROXY_TARGET` | 登录 / 系统管理接口代理（`/login`、`/user` 等） | `http://172.171.113.88:8088` |
-| `VITE_EDGE_NODE_API_PROXY_TARGET` | 边缘节点接口代理（`/api/*`，预留；页面当前使用 mock） | `http://172.171.113.84:8080` |
+| `VITE_EDGE_NODE_API_PROXY_TARGET` | 边缘节点接口代理（`/api/*`） | `http://172.171.113.37:8099` |
 
 生产环境通过 `nginx.conf` 将登录及系统管理请求转发至上述后端。

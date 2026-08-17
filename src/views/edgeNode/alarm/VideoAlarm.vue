@@ -27,6 +27,20 @@
             style="width: 380px"
           />
         </div>
+        <div class="filter-select-wrap">
+          <span class="filter-label">置信度筛选</span>
+          <el-input-number
+            v-model="minConfidence"
+            class="filter-confidence-el"
+            :min="0"
+            :max="100"
+            :precision="0"
+            :controls="false"
+            :value-on-clear="null"
+            placeholder="请输入"
+          />
+          <span class="filter-suffix">%</span>
+        </div>
         </div>
         <el-button
           class="batch-confirm-btn"
@@ -68,6 +82,7 @@
               :src="getImageUrl(item)"
               alt="抓拍画面"
               :boxes="item.detectionBoxes"
+              :min-confidence="minConfidence"
             />
           </div>
           <div v-else class="alarm-card-preview alarm-no-image">暂无抓拍图</div>
@@ -97,7 +112,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="`抓拍图像视觉核查 (${selectedForm?.id ?? ''})`"
-      width="620px"
+      width="800px"
       destroy-on-close
     >
       <div v-loading="detailLoading">
@@ -106,9 +121,12 @@
           <div class="detail-preview">
             <AlarmSnapshot
               v-if="getImageUrl(selectedForm)"
+              ref="snapshotRef"
               :src="getImageUrl(selectedForm)"
               alt="抓拍详情"
               :boxes="selectedForm.detectionBoxes"
+              :min-confidence="minConfidence"
+              zoomable
             />
             <div v-else class="alarm-no-image">暂无抓拍图</div>
           </div>
@@ -130,6 +148,8 @@
               <span class="detail-label">严重等级:</span>
               <span class="detail-value">{{ levelLabel(selectedForm.level) }}</span>
             </div>
+            <!-- 算法标识 / 检测框坐标暂不展示 -->
+            <template v-if="false">
             <div class="detail-field">
               <span class="detail-label">算法标识:</span>
               <span class="detail-value detail-value--mono">{{ selectedForm.algorithm || '--' }}</span>
@@ -145,12 +165,20 @@
                 W {{ box.w.toFixed(1) }}% · H {{ box.h.toFixed(1) }}%
               </span>
             </div>
+            </template>
           </div>
         </div>
       </template>
       </div>
 
       <template #footer>
+        <el-button
+          v-if="selectedForm && getImageUrl(selectedForm)"
+          :loading="downloading"
+          @click="handleDownloadImage"
+        >
+          下载图片
+        </el-button>
         <el-button @click="dialogVisible = false">关闭核查</el-button>
         <el-button
           v-if="selectedForm && !selectedForm.isConfirmed"
@@ -197,6 +225,40 @@ function getImageUrl(item) {
   return item?.snapshotUrl || resolveAlarmSnapshot(item) || ''
 }
 
+function triggerBlobDownload(blob, filename) {
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
+
+async function handleDownloadImage() {
+  const item = selectedForm.value
+  if (!getImageUrl(item)) {
+    ElMessage.warning('暂无抓拍图可下载')
+    return
+  }
+
+  downloading.value = true
+  try {
+    const exporter = snapshotRef.value
+    if (!exporter?.exportAnnotatedBlob) {
+      throw new Error('snapshot not ready')
+    }
+    const blob = await exporter.exportAnnotatedBlob()
+    triggerBlobDownload(blob, `alarm-${item?.id || 'snapshot'}.png`)
+  } catch {
+    ElMessage.error('图片下载失败')
+  } finally {
+    downloading.value = false
+  }
+}
+
 function levelLabel(level) {
   return LEVEL_LABELS[level] || level || '--'
 }
@@ -205,11 +267,14 @@ const deviceList = ref([])
 const recordsList = ref([])
 const selectedSource = ref('')
 const dateRange = ref(null)
+const minConfidence = ref(null)
 const dialogVisible = ref(false)
 const selectedForm = ref(null)
+const snapshotRef = ref(null)
 const loading = ref(false)
 const detailLoading = ref(false)
 const confirming = ref(false)
+const downloading = ref(false)
 const batchConfirming = ref(false)
 const selectedIds = ref([])
 const pagination = ref({ current: 1, size: 15, total: 0, pages: 0 })
@@ -387,6 +452,20 @@ async function handleOpenDetail(item) {
   min-width: 180px;
 }
 
+.filter-confidence-el {
+  width: 88px;
+}
+
+.filter-confidence-el :deep(.el-input__wrapper) {
+  min-height: 32px;
+}
+
+.filter-suffix {
+  font-size: 14px;
+  color: #1a2233;
+  white-space: nowrap;
+}
+
 .filter-select-el :deep(.el-select__wrapper) {
   min-height: 32px;
 }
@@ -482,26 +561,24 @@ async function handleOpenDetail(item) {
 }
 
 .detail-grid {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-items: start;
 }
 
 .detail-preview {
   position: relative;
   width: 100%;
-  height: 220px;
+  height: 420px;
   background: #0f172a;
   border-radius: 6px;
   overflow: hidden;
-
 }
 
 .detail-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
   font-size: 13px;
 }
 

@@ -1,10 +1,26 @@
 <template>
-  <div class="alarm-snapshot">
+  <div
+    ref="viewportEl"
+    class="alarm-snapshot"
+    :class="{
+      'alarm-snapshot--zoomable': zoomable,
+      'alarm-snapshot--zoomed': zoomable && scale > 1,
+      'alarm-snapshot--panning': panning,
+    }"
+    @pointerdown="handlePointerDown"
+    @pointermove="handlePointerMove"
+    @pointerup="handlePointerUp"
+    @pointercancel="handlePointerUp"
+    @dblclick="handleDoubleClick"
+  >
+    <div class="alarm-snapshot__stage" :style="stageStyle">
     <img
+      ref="imageEl"
       class="alarm-snapshot__image"
       :src="src"
       :alt="alt"
       referrerpolicy="no-referrer"
+      draggable="false"
       @load="handleImageLoad"
     />
     <svg
@@ -56,11 +72,12 @@
         />
       </g>
     </svg>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
   src: {
@@ -75,8 +92,31 @@ const props = defineProps({
     type: [Object, Array],
     default: null,
   },
+  minConfidence: {
+    type: Number,
+    default: null,
+  },
+  zoomable: {
+    type: Boolean,
+    default: false,
+  },
 })
 
+const MIN_SCALE = 1
+const MAX_SCALE = 6
+const ZOOM_STEP = 1.12
+
+const imageEl = ref(null)
+const viewportEl = ref(null)
+const scale = ref(1)
+const translateX = ref(0)
+const translateY = ref(0)
+const panning = ref(false)
+const panStart = { x: 0, y: 0, tx: 0, ty: 0 }
+
+const stageStyle = computed(() => ({
+  transform: `translate(${translateX.value}px, ${translateY.value}px) scale(${scale.value})`,
+}))
 const imageSize = reactive({ width: 100, height: 100 })
 // 前 15 个检测结果使用不同颜色，超过 15 个后按索引取模循环。
 const BOX_COLORS = [
@@ -105,12 +145,21 @@ watch(
   () => {
     imageSize.width = 100
     imageSize.height = 100
+    resetZoom()
   },
 )
 
 const normalizedBoxes = computed(() => {
   const list = Array.isArray(props.boxes) ? props.boxes : props.boxes ? [props.boxes] : []
-  return list.filter((box) => box && box.w > 0 && box.h > 0)
+  const threshold = Number(props.minConfidence)
+  const hasThreshold = props.minConfidence != null && Number.isFinite(threshold)
+  return list.filter((box) => {
+    if (!box || box.w <= 0 || box.h <= 0) return false
+    if (!hasThreshold) return true
+    const score = Number(box.score)
+    if (!Number.isFinite(score)) return true
+    return score >= threshold
+  })
 })
 
 const laidOutBoxes = computed(() => {
@@ -139,6 +188,104 @@ function handleImageLoad(event) {
   const image = event.currentTarget
   imageSize.width = image.naturalWidth || 100
   imageSize.height = image.naturalHeight || 100
+}
+
+function resetZoom() {
+  scale.value = 1
+  translateX.value = 0
+  translateY.value = 0
+  panning.value = false
+}
+
+function clampPan(nextScale = scale.value, nextX = translateX.value, nextY = translateY.value) {
+  if (nextScale <= MIN_SCALE) {
+    return { scale: MIN_SCALE, x: 0, y: 0 }
+  }
+  const viewport = viewportEl.value
+  if (!viewport) return { scale: nextScale, x: nextX, y: nextY }
+  const width = viewport.clientWidth
+  const height = viewport.clientHeight
+  const minX = width - width * nextScale
+  const minY = height - height * nextScale
+  return {
+    scale: nextScale,
+    x: Math.min(0, Math.max(minX, nextX)),
+    y: Math.min(0, Math.max(minY, nextY)),
+  }
+}
+
+function applyTransform(nextScale, nextX, nextY) {
+  const clamped = clampPan(nextScale, nextX, nextY)
+  scale.value = clamped.scale
+  translateX.value = clamped.x
+  translateY.value = clamped.y
+}
+
+function handleWheel(event) {
+  if (!props.zoomable) return
+  event.preventDefault()
+  event.stopPropagation()
+
+  const viewport = viewportEl.value
+  if (!viewport) return
+
+  const rect = viewport.getBoundingClientRect()
+  const mouseX = event.clientX - rect.left
+  const mouseY = event.clientY - rect.top
+  const oldScale = scale.value
+  const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP
+  const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, oldScale * factor))
+  if (nextScale === oldScale) return
+
+  const contentX = (mouseX - translateX.value) / oldScale
+  const contentY = (mouseY - translateY.value) / oldScale
+  applyTransform(
+    nextScale,
+    mouseX - contentX * nextScale,
+    mouseY - contentY * nextScale,
+  )
+}
+
+onMounted(() => {
+  if (!props.zoomable || !viewportEl.value) return
+  viewportEl.value.addEventListener('wheel', handleWheel, { passive: false })
+})
+
+onBeforeUnmount(() => {
+  viewportEl.value?.removeEventListener('wheel', handleWheel)
+})
+
+function handlePointerDown(event) {
+  if (!props.zoomable || scale.value <= MIN_SCALE || event.button !== 0) return
+  event.preventDefault()
+  viewportEl.value?.setPointerCapture(event.pointerId)
+  panning.value = true
+  panStart.x = event.clientX
+  panStart.y = event.clientY
+  panStart.tx = translateX.value
+  panStart.ty = translateY.value
+}
+
+function handlePointerMove(event) {
+  if (!panning.value) return
+  applyTransform(
+    scale.value,
+    panStart.tx + (event.clientX - panStart.x),
+    panStart.ty + (event.clientY - panStart.y),
+  )
+}
+
+function handlePointerUp(event) {
+  if (!panning.value) return
+  panning.value = false
+  if (viewportEl.value?.hasPointerCapture?.(event.pointerId)) {
+    viewportEl.value.releasePointerCapture(event.pointerId)
+  }
+}
+
+function handleDoubleClick() {
+  if (!props.zoomable) return
+  resetZoom()
 }
 
 function toImageX(percent) {
@@ -307,6 +454,95 @@ function findLabelPosition(box, allBoxes, placedLabels) {
 
   return { ...position, fontSize, padding }
 }
+
+function waitForImage(img) {
+  if (img.complete && img.naturalWidth) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    img.addEventListener('load', () => resolve(), { once: true })
+    img.addEventListener('error', () => reject(new Error('image load failed')), { once: true })
+  })
+}
+
+function fillRoundRect(ctx, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2)
+  ctx.beginPath()
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, r)
+  } else {
+    ctx.rect(x, y, width, height)
+  }
+  ctx.fill()
+}
+
+function parseDashPattern(pattern) {
+  if (!pattern) return []
+  return String(pattern)
+    .split(/\s+/)
+    .map(Number)
+    .filter((value) => Number.isFinite(value))
+}
+
+async function exportAnnotatedBlob() {
+  const img = imageEl.value
+  if (!img) throw new Error('image not ready')
+  await waitForImage(img)
+
+  const width = img.naturalWidth || imageSize.width
+  const height = img.naturalHeight || imageSize.height
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('canvas unavailable')
+
+  ctx.drawImage(img, 0, 0, width, height)
+
+  const scaleX = width / (imageSize.width || width)
+  const scaleY = height / (imageSize.height || height)
+  const lineWidth = Math.max(2.5, width / 480)
+
+  for (const box of laidOutBoxes.value) {
+    const layout = box.labelLayout
+    if (!layout) continue
+    ctx.fillStyle = box.color
+    fillRoundRect(
+      ctx,
+      layout.x * scaleX,
+      layout.y * scaleY,
+      layout.width * scaleX,
+      layout.height * scaleY,
+      2 * scaleX,
+    )
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `600 ${layout.fontSize * scaleY}px ${LABEL_FONT_FAMILY}`
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    ctx.fillText(
+      box.displayLabel,
+      (layout.x + layout.padding) * scaleX,
+      (layout.y + layout.height / 2) * scaleY,
+    )
+  }
+
+  for (const box of laidOutBoxes.value) {
+    const rect = box.displayRect
+    if (!rect) continue
+    ctx.strokeStyle = box.color
+    ctx.lineWidth = lineWidth
+    ctx.setLineDash(parseDashPattern(box.dashPattern))
+    ctx.strokeRect(rect.x * scaleX, rect.y * scaleY, rect.width * scaleX, rect.height * scaleY)
+  }
+  ctx.setLineDash([])
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))),
+      'image/png',
+    )
+  })
+}
+
+defineExpose({ exportAnnotatedBlob })
 </script>
 
 <style scoped>
@@ -315,6 +551,28 @@ function findLabelPosition(box, allBoxes, placedLabels) {
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+
+.alarm-snapshot--zoomable {
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+}
+
+.alarm-snapshot--zoomed {
+  cursor: grab;
+}
+
+.alarm-snapshot--panning {
+  cursor: grabbing;
+}
+
+.alarm-snapshot__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .alarm-snapshot__image,
@@ -328,6 +586,7 @@ function findLabelPosition(box, allBoxes, placedLabels) {
 .alarm-snapshot__image {
   display: block;
   object-fit: contain;
+  pointer-events: none;
 }
 
 .alarm-snapshot__overlay {
