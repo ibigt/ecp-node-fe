@@ -13,13 +13,21 @@ export function createUser(data) {
 }
 
 export function updateUser(id, data) {
-  return request({ url: `/api/system/users/${id}`, method: 'put', data })
+  return request({
+    url: '/api/system/users/update',
+    method: 'post',
+    data: { ...(data || {}), id },
+  })
 }
 
 export function deleteUser(id) {
-  return request({ url: `/api/system/users/${id}`, method: 'delete' })
+  return request({ url: '/api/system/users/delete', method: 'post', data: { id } })
 }
 
-export function toggleUserStatus(id) {
-  return request({ url: `/api/system/users/${id}/toggle-status`, method: 'post' })
+export function toggleUserStatus(id, enabled) {
+  return request({
+    url: '/api/system/users/update',
+    method: 'post',
+    data: { id, status: enabled ? 'enabled' : 'disabled' },
+  })
 }

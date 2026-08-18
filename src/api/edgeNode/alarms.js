@@ -5,11 +5,11 @@ export function getAlarmList(data) {
 }
 
 export function getAlarmDetail(id) {
-  return request({ url: `/api/alarms/${id}`, method: 'get' })
+  return request({ url: '/api/alarms/detail', method: 'post', data: { id } })
 }
 
 export function confirmAlarm(id) {
-  return request({ url: `/api/alarms/${id}/confirm`, method: 'post' })
+  return request({ url: '/api/alarms/confirm', method: 'post', data: { id } })
 }
 
 export function batchConfirmAlarms(ids) {

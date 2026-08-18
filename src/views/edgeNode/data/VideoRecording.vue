@@ -3,140 +3,273 @@
     <div class="search-bar">
       <div class="search-wrap">
         <div class="filter-select-wrap">
-          <span class="filter-label">监控设备</span>
+          <span class="filter-label">NVR 来源</span>
           <el-select
-            v-model="selectedSource"
-            class="filter-select-el"
-            placeholder="请选择监控设备"
+            v-model="filters.nvrId"
+            class="filter-select-el filter-nvr-el"
+            placeholder="请选择 NVR 来源"
+            clearable
             popper-class="ms-topbar-select-dropdown"
-            @change="handleFilterChange"
+            :disabled="nvrSources.length === 0"
+            @change="handleNvrChange"
           >
-            <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
+            <el-option
+              v-for="source in nvrSources"
+              :key="source.nvrId"
+              :label="source.name"
+              :value="source.nvrId"
+            />
           </el-select>
         </div>
         <div class="filter-select-wrap">
-          <span class="filter-label">录制时段</span>
-          <el-date-picker
-            v-model="dateRange"
-            type="datetimerange"
-            range-separator="至"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            class="filter-date-range"
+          <span class="filter-label">视频通道</span>
+          <el-select
+            v-model="filters.channelId"
+            class="filter-select-el"
+            placeholder="请选择视频通道"
+            clearable
             popper-class="ms-topbar-select-dropdown"
+            :disabled="!filters.nvrId || channelOptions.length === 0"
+            @change="clearQueryError"
+          >
+            <el-option
+              v-for="channel in channelOptions"
+              :key="channel.id"
+              :label="channel.name"
+              :value="channel.id"
+            />
+          </el-select>
+        </div>
+        <div class="filter-select-wrap">
+          <span class="filter-label">录像类型</span>
+          <el-select
+            v-model="filters.recordType"
+            class="filter-select-el"
+            placeholder="请选择录像类型"
+            clearable
+            popper-class="ms-topbar-select-dropdown"
+            @change="clearQueryError"
+          >
+            <el-option
+              v-for="(label, value) in recordTypeOptions"
+              :key="value"
+              :label="label"
+              :value="value"
+            />
+          </el-select>
+        </div>
+        <div class="filter-select-wrap">
+          <span class="filter-label">起始时间</span>
+          <el-date-picker
+            v-model="filters.startTime"
+            type="datetime"
+            placeholder="起始时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            class="filter-datetime"
+            popper-class="ms-topbar-select-dropdown"
+            @change="clearQueryError"
+          />
+        </div>
+        <div class="filter-select-wrap">
+          <span class="filter-label">终止时间</span>
+          <el-date-picker
+            v-model="filters.endTime"
+            type="datetime"
+            placeholder="终止时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            class="filter-datetime"
+            popper-class="ms-topbar-select-dropdown"
+            @change="clearQueryError"
           />
         </div>
       </div>
+      <div class="header-actions">
+        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" :loading="loading" @click="handleQuery">查询</el-button>
+      </div>
     </div>
 
-    <div class="data-content" v-loading="loading">
-      <el-table
-        empty-text="无符合筛选条件的录像归档文件"
-        :data="pagedRecords"
-        style="width: 100%"
-        class="custom-table"
-        :max-height="tableHeight"
-      >
-        <el-table-column label="序号" width="80" align="center">
-          <template #default="{ $index }">
-            {{ startIndex + $index + 1 }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="source_name" label="设备名称" min-width="140">
-          <template #default="{ row }">
-            <span class="text-bold">{{ row.source_name }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="describe" label="通道名称" min-width="120" />
-        <el-table-column prop="file_name" label="视频名称" min-width="200" show-overflow-tooltip />
-        <el-table-column label="视频大小" min-width="100">
-          <template #default="{ row }">
-            {{ formatFileSize(row.file_size) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="录制时长" min-width="100">
-          <template #default="{ row }">
-            {{ parseFloat(row.time_len || 0).toFixed(2) }}s
-          </template>
-        </el-table-column>
-        <el-table-column label="同步状态" min-width="100">
-          <template #default="{ row }">
-            <span
-              class="opt-status"
-              :class="row.synced ? 'opt-status--success' : 'opt-status--pending'"
-            >
-              <span class="opt-status-dot"></span>
-              {{ row.synced ? '已同步' : '未同步' }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="140" align="center" fixed="right">
-          <template #default="{ row }">
-            <div class="action-buttons">
-              <el-button type="primary" link @click="handlePlay(row)">回放</el-button>
-              <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+    <el-alert
+      v-if="queryError || hasInvalidTimeRange"
+      type="error"
+      :closable="false"
+      show-icon
+      class="page-alert"
+      :title="queryError || '起始时间不能晚于终止时间'"
+    />
 
-      <div class="custom-page">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :total="totalItems"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-        />
+    <div class="data-content" v-loading="loading">
+      <div v-if="nvrSources.length === 0" class="ms-empty nvr-empty">
+        <el-icon :size="36"><VideoCamera /></el-icon>
+        <strong>暂无可用的摄像机</strong>
+        <span>请先在终端管理添加摄像机后再查询录像</span>
       </div>
+
+      <div v-else-if="filteredRecords.length === 0" class="ms-empty nvr-empty">
+        <el-icon :size="36"><Search /></el-icon>
+        <strong>当前筛选条件下暂无 NVR 录像</strong>
+        <span>请检查 NVR 来源、视频通道和时间范围</span>
+      </div>
+
+      <template v-else>
+        <el-table
+          empty-text="当前筛选条件下暂无 NVR 录像"
+          :data="pagedRecords"
+          style="width: 100%"
+          class="custom-table"
+          :max-height="tableHeight"
+        >
+          <el-table-column label="序号" width="80" align="center">
+            <template #default="{ $index }">
+              <span class="nvr-index">{{ String(startIndex + $index + 1).padStart(2, '0') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="NVR 来源" min-width="180">
+            <template #default="{ row }">
+              <div class="nvr-source-cell">
+                <span class="nvr-vendor-badge" :class="(row.vendor || '').toLowerCase()">{{ row.vendorLabel }}</span>
+                <strong>{{ row.nvrName }}</strong>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="视频通道" min-width="160">
+            <template #default="{ row }">
+              <div class="nvr-channel-cell">
+                <strong>{{ row.channelName }}</strong>
+                <span>通道 {{ row.channelNumber }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="录像类型" min-width="110">
+            <template #default="{ row }">
+              <span class="nvr-type-badge" :class="row.recordType">
+                {{ getNvrRecordTypeLabel(row.recordType) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="开始时间" min-width="170">
+            <template #default="{ row }">
+              <span class="nvr-time">{{ row.startTime }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="结束时间" min-width="170">
+            <template #default="{ row }">
+              <span class="nvr-time">{{ row.endTime }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="录像时长" min-width="110">
+            <template #default="{ row }">
+              {{ formatNvrDuration(row.durationSeconds) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="回放状态" min-width="110">
+            <template #default="{ row }">
+              <span class="nvr-status" :class="row.status">
+                {{ getNvrPlaybackStatusLabel(row.status) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="100" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                type="primary"
+                link
+                :disabled="!canPlay(row)"
+                @click="handlePlay(row)"
+              >
+                回放
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="custom-page">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :total="filteredRecords.length"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+          />
+        </div>
+      </template>
     </div>
 
     <el-dialog
       v-model="dialogVisible"
-      title="录像回放"
-      width="720px"
+      width="860px"
       destroy-on-close
+      class="nvr-playback-dialog"
       @opened="startPlayback"
       @closed="resetPlayback"
     >
-      <div v-if="playbackItem" class="playback-dialog">
-        <div class="playback-meta">
-          <div><span class="meta-label">设备：</span>{{ playbackItem.source_name }}</div>
-          <div>
-            <span class="meta-label">时段：</span>
-            {{ formatRecordingTimeLabel(playbackItem.startTime) }}
-            —
-            {{ formatRecordingTimeLabel(playbackItem.endTime) }}
-          </div>
-          <div><span class="meta-label">时长：</span>{{ parseFloat(playbackItem.time_len || 0).toFixed(2) }}s</div>
+      <template #header>
+        <div v-if="playbackItem" class="nvr-playback-header">
+          <span class="nvr-vendor-badge" :class="(playbackItem.vendor || '').toLowerCase()">{{ playbackItem.vendorLabel }}</span>
+          <strong>{{ playbackItem.nvrName }} · {{ playbackItem.channelName }}</strong>
         </div>
+      </template>
 
+      <div v-if="playbackItem" class="playback-dialog">
         <div v-loading="playbackLoading" :element-loading-text="playbackLoadingText" class="video-dialog-player">
           <template
-            v-if="!playbackError && (playbackLoading || playbackItem.playback_type === 'webrtc-streamer' || playbackItem.playback_type === 'whep' || playbackItem.playback_type === 'direct' || playbackItem.playback_type === 'flv' || playbackItem.playback_type === 'ts')"
+            v-if="!playbackError && (playbackLoading || isPlayableType(playbackItem.playback_type) || playbackItem.playbackUrl)"
           >
-            <video ref="videoRef" controls autoplay playsinline muted />
+            <video ref="videoRef" controls autoplay playsinline muted preload="metadata" @error="handleVideoError" />
             <div v-if="playbackItem.playback_type === 'webrtc-streamer'" class="playback-badge">WebRTC</div>
             <div v-else-if="playbackItem.playback_type === 'whep'" class="playback-badge">WHEP</div>
             <div v-else-if="playbackItem.playback_type === 'ts'" class="playback-badge">TS</div>
             <div v-else-if="playbackItem.playback_type === 'flv'" class="playback-badge">FLV</div>
-            <p v-if="['webrtc-streamer', 'whep', 'flv', 'ts'].includes(playbackItem.playback_type)" class="playback-hint">
+            <p
+              v-if="['webrtc-streamer', 'whep', 'flv', 'ts'].includes(playbackItem.playback_type)"
+              class="playback-hint"
+            >
               默认静音以支持自动播放，可点击播放器取消静音
             </p>
           </template>
           <div v-else class="playback-fallback">
-            <el-icon :size="40"><VideoCamera /></el-icon>
+            <el-icon :size="40"><Warning /></el-icon>
             <p class="playback-fallback-title">
-              {{ playbackError || '不支持的回放地址格式' }}
+              {{ playbackError || '回放流暂不可用' }}
             </p>
-            <p class="rtsp-url">{{ maskedPlaybackUri }}</p>
-            <el-button type="primary" @click="copyPlaybackUri">复制回放地址</el-button>
+            <p v-if="maskedPlaybackUri" class="rtsp-url">{{ maskedPlaybackUri }}</p>
+            <el-button v-if="maskedPlaybackUri" type="primary" @click="copyPlaybackUri">复制回放地址</el-button>
+          </div>
+        </div>
+
+        <div class="nvr-playback-details">
+          <div>
+            <span>录像类型</span>
+            <strong>{{ getNvrRecordTypeLabel(playbackItem.recordType) }}</strong>
+          </div>
+          <div>
+            <span>开始时间</span>
+            <strong>{{ playbackItem.startTime }}</strong>
+          </div>
+          <div>
+            <span>结束时间</span>
+            <strong>{{ playbackItem.endTime }}</strong>
+          </div>
+          <div>
+            <span>录像时长</span>
+            <strong>{{ formatNvrDuration(playbackItem.durationSeconds) }}</strong>
+          </div>
+          <div>
+            <span>回放协议</span>
+            <strong>{{ playbackItem.streamProtocol || 'SDK 回放流' }}</strong>
+          </div>
+          <div>
+            <span>回放状态</span>
+            <strong>{{ getNvrPlaybackStatusLabel(playbackItem.status) }}</strong>
           </div>
         </div>
       </div>
       <template #footer>
+        <span class="nvr-playback-footnote">
+          <el-icon :size="13"><Clock /></el-icon>
+          NVR 回放流
+        </span>
         <el-button @click="dialogVisible = false">关闭</el-button>
       </template>
     </el-dialog>
@@ -144,21 +277,21 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { VideoCamera } from '@element-plus/icons-vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Clock, Refresh, Search, VideoCamera, Warning } from '@element-plus/icons-vue'
 import { useTableHeight } from '@/utils/useTableHeight'
 import { searchCameraRecordings, getCameraList, getPlayUrl } from '@/api/edgeNode'
 import {
-  toViewVideoRecording,
   parsePageData,
   toViewCameraTerminal,
-  formatRecordingTimeLabel,
-  maskPlaybackUri,
+  toViewNvrRecording,
   parsePlayUrlResponse,
   applyPlayUrlToRecording,
+  maskPlaybackUri,
   isRtspUrl,
 } from '@/api/edgeNode/adapters.js'
+import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
 import { getWebRtcStreamerServerUrl } from '@/config/webrtcStreamer.js'
 import {
   connectWebRtcStreamer,
@@ -168,18 +301,37 @@ import {
 import { connectFlvPlayback, disconnectFlvPlayback } from '@/utils/flvPlayer.js'
 import { connectWhepPlayback, disconnectWhepPlayback } from '@/utils/whepPlayer.js'
 import { connectZlmHttpFallback, disconnectZlmHttpPlayer } from '@/utils/zlmHttpPlayer.js'
+import {
+  NVR_RECORD_TYPE_LABELS,
+  filterNvrRecordings,
+  formatNvrDuration,
+  getNvrPlaybackStatusLabel,
+  getNvrRecordTypeLabel,
+  normalizeNvrSource,
+  normalizeNvrTime,
+} from '@/utils/nvrPlayback.js'
 
-const tableHeight = useTableHeight(259)
+const DEFAULT_FILTERS = {
+  nvrId: '',
+  channelId: '',
+  recordType: '',
+  startTime: '',
+  endTime: '',
+}
+
+const recordTypeOptions = Object.fromEntries(
+  Object.entries(NVR_RECORD_TYPE_LABELS).filter(([value]) => value !== 'all'),
+)
+
+const tableHeight = useTableHeight(320)
+const { cameraStreams, setCameraStreams } = useEdgeNodeStore()
 
 const pageSize = ref(10)
 const currentPage = ref(1)
 const allRecords = ref([])
-const recordsList = ref([])
-
-const deviceList = ref([])
-
-const selectedSource = ref('')
-const dateRange = ref(null)
+const filters = reactive({ ...DEFAULT_FILTERS })
+const appliedFilters = reactive({ ...DEFAULT_FILTERS })
+const queryError = ref('')
 const dialogVisible = ref(false)
 const playbackItem = ref(null)
 const playbackLoading = ref(false)
@@ -192,85 +344,216 @@ let webrtcStreamer = null
 let whepPeer = null
 let flvPlayer = null
 
-const totalItems = computed(() => recordsList.value.length)
+function resolveRecordingSource(camera) {
+  const source = normalizeNvrSource(camera)
+  if (source) return source
+  if (!camera?.id) return null
+  return {
+    nvrId: `cam-${camera.id}`,
+    cameraId: camera.id,
+    name: camera.name || camera.id,
+    vendor: camera.cameraBrand || '',
+    vendorLabel: camera.cameraBrand || '',
+    endpoint: camera.endpoint || camera.ip || '',
+    port: Number(camera.port) || 0,
+    protocol: camera.streamProtocol || camera.accessProtocol || 'RTSP',
+    status: camera.status || 'pending',
+    channels: [
+      {
+        id: camera.channelId || `${camera.id}-channel-01`,
+        name: camera.channelName || camera.name || '主码流',
+        number: String(camera.channelNo || 1),
+        streamProtocol: camera.streamProtocol || 'RTSP',
+      },
+    ],
+  }
+}
+
+const nvrSources = computed(() => {
+  const sourceMap = new Map()
+  ;(cameraStreams.value ?? []).forEach((camera) => {
+    const source = resolveRecordingSource(camera)
+    if (!source) return
+    const existing = sourceMap.get(source.nvrId)
+    if (!existing) {
+      sourceMap.set(source.nvrId, source)
+      return
+    }
+    const channels = [...existing.channels]
+    source.channels.forEach((channel) => {
+      if (!channels.some((item) => item.id === channel.id)) channels.push(channel)
+    })
+    sourceMap.set(source.nvrId, { ...existing, channels })
+  })
+  return Array.from(sourceMap.values())
+})
+
+const channelOptions = computed(() => {
+  if (!filters.nvrId) return []
+  const sourceList = nvrSources.value.filter((source) => source.nvrId === filters.nvrId)
+  const channels = sourceList.flatMap((source) =>
+    source.channels.map((channel) => ({
+      ...channel,
+      sourceName: source.name,
+      sourceId: source.nvrId,
+    })),
+  )
+  return channels.filter((channel, index, list) => list.findIndex((item) => item.id === channel.id) === index)
+})
+
+const filteredRecords = computed(() =>
+  filterNvrRecordings(allRecords.value, nvrSources.value, { ...appliedFilters }),
+)
+
 const startIndex = computed(() => (currentPage.value - 1) * pageSize.value)
 const pagedRecords = computed(() =>
-  recordsList.value.slice(startIndex.value, startIndex.value + pageSize.value),
+  filteredRecords.value.slice(startIndex.value, startIndex.value + pageSize.value),
+)
+
+const normalizedStartTime = computed(() => normalizeNvrTime(filters.startTime))
+const normalizedEndTime = computed(() => normalizeNvrTime(filters.endTime))
+const hasInvalidTimeRange = computed(
+  () =>
+    Boolean(normalizedStartTime.value && normalizedEndTime.value && normalizedStartTime.value > normalizedEndTime.value),
 )
 
 const maskedPlaybackUri = computed(() =>
-  playbackItem.value ? maskPlaybackUri(playbackItem.value.playback_uri) : '',
+  playbackItem.value ? maskPlaybackUri(playbackItem.value.playback_uri || playbackItem.value.playbackUrl) : '',
 )
 
-function formatFileSize(bytes) {
-  if (!bytes || bytes <= 0) return '-'
-  return `${(bytes / 1048576).toFixed(2)}M`
+function isPlayableType(type) {
+  return ['webrtc-streamer', 'whep', 'direct', 'flv', 'ts'].includes(type)
 }
 
-async function loadDeviceList() {
-  try {
-    const res = await getCameraList({ current: 1, size: 100, keyword: '' })
-    const { records } = parsePageData(res)
-    deviceList.value = records.map((c) => {
-      const view = toViewCameraTerminal(c)
-      return { id: view.id, name: view.name }
-    })
-    if (deviceList.value.length) {
-      selectedSource.value = deviceList.value[0].id
-    }
-  } catch {
-    deviceList.value = []
+function canPlay(row) {
+  return Boolean((row.playbackUrl || row.list_playback_uri || row.relative_path) && row.status === 'ready')
+}
+
+function clearQueryError() {
+  queryError.value = ''
+}
+
+function getDefaultNvrFilters() {
+  const firstSource = nvrSources.value[0]
+  const firstChannel = firstSource?.channels?.[0]
+  return {
+    nvrId: firstSource?.nvrId || '',
+    channelId: firstChannel?.id || '',
+    recordType: '',
+    startTime: '',
+    endTime: '',
   }
+}
+
+function applyDefaultNvrChannel() {
+  assignFilters(filters, getDefaultNvrFilters())
+  assignFilters(appliedFilters, { ...filters })
+}
+
+function handleNvrChange(nvrId) {
+  filters.nvrId = nvrId || ''
+  const source = nvrSources.value.find((item) => item.nvrId === filters.nvrId)
+  filters.channelId = source?.channels?.[0]?.id || ''
+  clearQueryError()
+}
+
+function assignFilters(target, source) {
+  target.nvrId = source.nvrId
+  target.channelId = source.channelId
+  target.recordType = source.recordType
+  target.startTime = source.startTime
+  target.endTime = source.endTime
 }
 
 function toIsoRange(dateStr) {
   if (!dateStr) return ''
-  return new Date(dateStr).toISOString()
+  const date = new Date(dateStr)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString()
+}
+
+async function loadCameras() {
+  try {
+    const res = await getCameraList({ current: 1, size: 100, keyword: '' })
+    const { records } = parsePageData(res)
+    setCameraStreams(records.map(toViewCameraTerminal))
+  } catch {
+    /* request 拦截器已提示 */
+  }
+}
+
+function camerasForFilters() {
+  if (!appliedFilters.nvrId) return []
+  const seen = new Set()
+  return (cameraStreams.value ?? []).filter((camera) => {
+    if (!camera?.id || seen.has(camera.id)) return false
+    const source = resolveRecordingSource(camera)
+    if (!source) return false
+    if (appliedFilters.nvrId && source.nvrId !== appliedFilters.nvrId) return false
+    if (
+      appliedFilters.channelId &&
+      !source.channels.some((channel) => channel.id === appliedFilters.channelId)
+    ) {
+      return false
+    }
+    seen.add(camera.id)
+    return true
+  })
 }
 
 async function fetchRecordings() {
-  if (!selectedSource.value) {
-    ElMessage.warning('请先选择监控设备')
+  if (hasInvalidTimeRange.value) {
+    queryError.value = '起始时间不能晚于终止时间'
+    allRecords.value = []
+    return
+  }
+
+  queryError.value = ''
+  const cameras = camerasForFilters()
+  if (!cameras.length) {
+    allRecords.value = []
     return
   }
 
   loading.value = true
   try {
-    const res = await searchCameraRecordings({
-      cameraId: selectedSource.value,
-      startTime: toIsoRange(dateRange.value?.[0]),
-      endTime: toIsoRange(dateRange.value?.[1]),
-      maxResults: 200,
-    })
-    allRecords.value = (res?.data ?? []).map((r, i) =>
-      toViewVideoRecording(r, i, selectedSource.value),
-    )
-    applyFilter()
+    const records = []
+    // ISAPI 录像检索同一设备不能并发，必须按摄像机串行查询
+    for (const camera of cameras) {
+      const source = resolveRecordingSource(camera)
+      const channel =
+        source.channels.find((item) => item.id === appliedFilters.channelId) || source.channels[0]
+      try {
+        const res = await searchCameraRecordings({
+          cameraId: camera.id,
+          startTime: toIsoRange(appliedFilters.startTime),
+          endTime: toIsoRange(appliedFilters.endTime),
+          maxResults: 200,
+        })
+        records.push(
+          ...(res?.data ?? []).map((record, index) => toViewNvrRecording(record, source, channel, index)),
+        )
+      } catch {
+        /* 单路失败不影响其他摄像机；request 拦截器已提示 */
+      }
+    }
+    allRecords.value = records
   } catch {
-    /* request 拦截器已提示 */
+    allRecords.value = []
   } finally {
     loading.value = false
   }
 }
 
-function applyFilter() {
-  let filtered = [...allRecords.value]
-
-  if (dateRange.value?.[0] && dateRange.value?.[1]) {
-    const start = new Date(dateRange.value[0]).getTime()
-    const end = new Date(dateRange.value[1]).getTime()
-    filtered = filtered.filter((r) => {
-      if (!r.startTime) return true
-      const ts = new Date(r.startTime).getTime()
-      return ts >= start && ts <= end
-    })
-  }
-
-  recordsList.value = filtered
+function handleQuery() {
+  assignFilters(appliedFilters, filters)
   currentPage.value = 1
+  fetchRecordings()
 }
 
-function handleFilterChange() {
+function handleReset() {
+  applyDefaultNvrChannel()
+  queryError.value = ''
+  currentPage.value = 1
   fetchRecordings()
 }
 
@@ -284,15 +567,21 @@ function handlePlay(item) {
   dialogVisible.value = true
 }
 
+function handleVideoError() {
+  if (!playbackItem.value?.playbackUrl) return
+  playbackError.value = '回放流暂不可用，请稍后重试'
+}
+
 function waitMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function getRtspPlaybackCandidates(item) {
-  return [
-    item.zlm_rtsp_uri,
-    isRtspUrl(item.list_playback_uri) ? item.list_playback_uri : '',
-  ].filter(Boolean)
+  return [item.zlm_rtsp_uri, isRtspUrl(item.list_playback_uri) ? item.list_playback_uri : ''].filter(Boolean)
+}
+
+function isDirectPlaybackUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url) && !isRtspUrl(url)
 }
 
 /** ZLM 录像：优先 WHEP（信令 201），再 WebRTC-Streamer，最后 HTTP */
@@ -377,7 +666,15 @@ async function startPlayback() {
   playbackError.value = ''
 
   try {
-    const { source_id, relative_path } = playbackItem.value
+    const item = playbackItem.value
+    if (isDirectPlaybackUrl(item.playbackUrl) && videoRef.value) {
+      playbackItem.value = { ...item, playback_type: 'direct', playback_uri: item.playbackUrl }
+      videoRef.value.src = item.playbackUrl
+      await videoRef.value.play()
+      return
+    }
+
+    const { source_id, relative_path } = item
     if (!source_id || !relative_path) {
       throw new Error('缺少摄像头或录像路径信息')
     }
@@ -391,7 +688,7 @@ async function startPlayback() {
       throw new Error('未获取到播放地址')
     }
 
-    playbackItem.value = applyPlayUrlToRecording(playbackItem.value, playUrl)
+    playbackItem.value = applyPlayUrlToRecording(item, playUrl)
 
     const { playback_type, rtsp_uri, stream_options } = playbackItem.value
 
@@ -458,7 +755,7 @@ function resetPlayback() {
 }
 
 async function copyPlaybackUri() {
-  const url = playbackItem.value?.playback_uri
+  const url = playbackItem.value?.playback_uri || playbackItem.value?.playbackUrl
   if (!url) return
   try {
     await navigator.clipboard.writeText(url)
@@ -468,25 +765,9 @@ async function copyPlaybackUri() {
   }
 }
 
-async function handleDelete(item) {
-  try {
-    await ElMessageBox.confirm(`确定删除录像 "${item.file_name}"？`, '删除确认', { type: 'warning' })
-    allRecords.value = allRecords.value.filter((r) => r.id !== item.id)
-    applyFilter()
-    ElMessage.success('已从列表移除（远端录像需设备端删除）')
-  } catch {
-    /* cancelled */
-  }
-}
-
-watch(dateRange, () => {
-  if (selectedSource.value) {
-    fetchRecordings()
-  }
-})
-
 onMounted(async () => {
-  await loadDeviceList()
+  await loadCameras()
+  applyDefaultNvrChannel()
   await fetchRecordings()
 })
 </script>
@@ -498,6 +779,7 @@ onMounted(async () => {
   gap: 12px;
   flex: 1;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .filter-select-wrap {
@@ -513,14 +795,18 @@ onMounted(async () => {
 }
 
 .filter-select-el {
-  min-width: 180px;
+  min-width: 150px;
 }
 
-.filter-date-range {
-  width: 360px;
+.filter-nvr-el {
+  min-width: 220px;
 }
 
-.filter-date-range :deep(.el-input__wrapper) {
+.filter-datetime {
+  width: 196px;
+}
+
+.filter-datetime :deep(.el-input__wrapper) {
   min-height: 32px;
 }
 
@@ -528,31 +814,134 @@ onMounted(async () => {
   min-height: 32px;
 }
 
-.playback-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: #4b5563;
+.page-alert {
+  margin: 0 16px 12px;
 }
 
-.meta-label {
-  color: #1a2233;
-  font-weight: 500;
+.nvr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 66px 20px;
+
+  strong {
+    color: #1a2233;
+    font-size: 13px;
+  }
+
+  span {
+    color: #94a3b8;
+    font-size: 12px;
+  }
+}
+
+.nvr-index {
+  color: #2563eb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+}
+
+.nvr-source-cell,
+.nvr-channel-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nvr-source-cell strong,
+.nvr-channel-cell strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.nvr-channel-cell span {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.nvr-vendor-badge,
+.nvr-type-badge,
+.nvr-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.nvr-vendor-badge.hikvision {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.nvr-vendor-badge.dahua {
+  color: #7c2d12;
+  background: rgba(234, 88, 12, 0.1);
+}
+
+.nvr-type-badge.continuous {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.nvr-type-badge.alarm {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.nvr-type-badge.manual {
+  color: #6d28d9;
+  background: rgba(124, 58, 237, 0.1);
+}
+
+.nvr-status.ready {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.nvr-status.unavailable {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.nvr-time {
+  color: #475569;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+
+.nvr-playback-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nvr-playback-header strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .video-dialog-player {
   position: relative;
   width: 100%;
-  min-height: 360px;
-  background: #0f172a;
+  min-height: 390px;
+  background: #020617;
   border-radius: 6px;
   overflow: hidden;
 
   video {
     width: 100%;
-    height: 360px;
+    height: 390px;
     object-fit: contain;
     display: block;
   }
@@ -587,7 +976,7 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 360px;
+  min-height: 390px;
   padding: 24px;
   color: #e5e7eb;
   text-align: center;
@@ -605,11 +994,66 @@ onMounted(async () => {
   padding: 10px 12px;
   max-width: 100%;
   word-break: break-all;
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   line-height: 1.5;
   color: #d1d5db;
   background: rgba(255, 255, 255, 0.06);
   border-radius: 4px;
+}
+
+.nvr-playback-details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 14px;
+  margin-top: 14px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  span {
+    color: #94a3b8;
+    font-size: 12px;
+  }
+
+  strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+:deep(.el-dialog__footer) {
+  display: flex;
+  align-items: center;
+}
+
+.nvr-playback-footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .nvr-playback-details {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .video-dialog-player,
+  .video-dialog-player video,
+  .playback-fallback {
+    min-height: 230px;
+    height: 230px;
+  }
 }
 </style>

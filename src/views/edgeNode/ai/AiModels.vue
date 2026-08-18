@@ -1,154 +1,138 @@
 <template>
-  <div class="ms-page">
-    <div class="search-bar">
-      <div class="search-wrap"></div>
-      <div class="header-actions">
-        <el-button type="primary" :icon="Upload" @click="openUploadDialog">新增/导入服务</el-button>
-      </div>
-    </div>
+  <div class="ms-page models-page">
+    <div class="ms-two-col models-layout">
+      <div class="ms-panel models-list-panel">
+        <div class="ms-section-title">
+          <el-icon :size="16" style="color: #2563eb"><Cpu /></el-icon>
+          算法模型
+        </div>
 
-    <div class="data-content" v-loading="loading">
-      <el-table
-        empty-text="暂无数据"
-        :data="models"
-        style="width: 100%"
-        class="custom-table"
-        :max-height="tableHeight"
-      >
-          <el-table-column label="服务编号" min-width="100">
-            <template #default="{ row, $index }">
-              S-{{ row.id ? row.id.slice(-3) : 100 + $index }}
-            </template>
-          </el-table-column>
-          <el-table-column prop="name" label="服务名称" min-width="160">
+        <el-table v-loading="listLoading" :data="models" style="width: 100%" class="custom-table">
+          <el-table-column label="服务编号" min-width="300" show-overflow-tooltip>
             <template #default="{ row }">
-              <span class="text-bold">{{ row.name }}</span>
+              <span class="mono-text model-id">{{ row.id }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="type" label="算法架构" min-width="120" />
-          <el-table-column label="部署类型" min-width="110">
+          <el-table-column label="服务名称" min-width="180">
             <template #default="{ row }">
-              {{ row.deployType || '-' }}
+              <span class="model-name">{{ row.name }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="size" label="规格大小" min-width="90" />
-          <el-table-column label="核心绑定" min-width="160">
+          <el-table-column prop="type" label="关联算法架构" min-width="150" />
+          <el-table-column label="规格大小" min-width="100">
+            <template #default="{ row }">
+              <span class="mono-text">{{ row.size }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="加载核心" min-width="120">
             <template #default="{ row }">
               {{ row.coreBinding || row.npuCore || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="算力开销" min-width="140">
+          <el-table-column label="状态" min-width="120">
             <template #default="{ row }">
-              {{ row.computeCost || '-' }}
-            </template>
-          </el-table-column>
-          <el-table-column label="吞吐延迟" min-width="130">
-            <template #default="{ row }">
-              {{ row.throughput || '-' }}
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" min-width="110" align="right">
-            <template #default="{ row }">
-              <span
-                class="opt-status"
-                :class="row.active ? 'opt-status--success' : 'opt-status--pending'"
-              >
+              <span class="opt-status" :class="row.active ? 'opt-status--success' : 'opt-status--pending'">
                 <span class="opt-status-dot"></span>
-                {{ row.status || (row.active ? '正常运行中' : '已卸载') }}
+                {{ row.status || '未知' }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="80" align="right" fixed="right">
+          <el-table-column label="操作" width="180" align="right">
             <template #default="{ row }">
+              <el-button type="primary" link @click="openDetail(row)">详情</el-button>
+              <el-button type="primary" link @click="openInvoke(row)">推理</el-button>
               <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
-      <div v-if="pagination.total > pagination.size" class="models-pagination">
+        <div v-if="pagination.total > pagination.size" class="custom-page">
           <el-pagination
             v-model:current-page="pagination.current"
-            v-model:page-size="pagination.size"
+            :page-size="pagination.size"
             :total="pagination.total"
-            :page-sizes="[10, 20, 50, 100]"
-            layout="total, sizes, prev, pager, next"
+            layout="total, prev, pager, next"
             background
             small
             @current-change="fetchModels"
-            @size-change="onPageSizeChange"
           />
+        </div>
+      </div>
+
+      <div class="ms-panel models-upload-panel">
+        <div class="ms-section-title">
+          <el-icon :size="16"><Upload /></el-icon>
+          选择本地算法模型文件
+        </div>
+
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept=".rknn,application/octet-stream"
+          style="display: none"
+          @click="resetFileInput"
+          @change="handleFileChange"
+        />
+
+        <button type="button" class="upload-zone" @click="fileInputRef?.click()">
+          <el-icon :size="32" class="upload-zone-icon"><Upload /></el-icon>
+          <strong>{{ selectedFile ? selectedFile.name : '点击选择本地模型文件' }}</strong>
+          <span>
+            {{
+              selectedFile
+                ? `文件大小：${selectedFile.size} · 可重新选择`
+                : '仅支持 .rknn 文件'
+            }}
+          </span>
+        </button>
+
+        <p v-if="fileError" class="upload-error">{{ fileError }}</p>
+
+        <el-button
+          type="primary"
+          class="deploy-btn"
+          :loading="uploading"
+          :disabled="!selectedFile || uploading"
+          @click="handleDeploy"
+        >
+          {{ uploading ? '部署中...' : '部署模型' }}
+        </el-button>
       </div>
     </div>
 
-    <el-dialog
-      v-model="showUploadDialog"
-      title="新增/导入服务"
-      width="520px"
-      destroy-on-close
-      @closed="resetUploadForm"
-    >
-      <el-radio-group v-model="uploadMode" class="upload-mode">
-        <el-radio-button value="deploy">本地上传部署</el-radio-button>
-        <el-radio-button value="manage">纳管已有大模型</el-radio-button>
-      </el-radio-group>
-
-      <p class="upload-desc">
-        {{
-          uploadMode === 'deploy'
-            ? '上传本地 .rknn 格式的模型文件，部署 YOLO 算法至边缘端 NPU 推理服务。'
-            : '纳管边缘端已运行的大模型服务，填写服务名称、架构类型及端口即可。'
-        }}
-      </p>
-
-      <template v-if="uploadMode === 'deploy'">
-        <input ref="fileInputRef" type="file" accept=".rknn" style="display: none" @change="handleFileChange" />
-
-        <div class="upload-dropzone" @click="fileInputRef?.click()">
-          <el-icon :size="32"><Upload /></el-icon>
-          <span>{{ selectedFile ? selectedFile.name : '点击选择 .rknn 模型文件' }}</span>
+    <el-dialog v-model="detailVisible" title="模型服务详情" width="560px">
+      <div v-loading="detailLoading" class="model-detail">
+        <div v-for="item in detailRows" :key="item.label" class="model-detail-row">
+          <span>{{ item.label }}</span>
+          <strong>{{ item.value }}</strong>
         </div>
-      </template>
+      </div>
+    </el-dialog>
 
-      <el-form label-position="top">
-        <el-form-item label="服务名称" required>
-          <el-input
-            v-model="uploadForm.modelName"
-            :placeholder="uploadMode === 'deploy' ? '例如: helmet_detect.rknn' : '例如: qwen3-8b'"
-          />
-        </el-form-item>
-        <el-form-item label="算法架构" required>
-          <el-input
-            v-model="uploadForm.modelArch"
-            :placeholder="uploadMode === 'deploy' ? '例如: YOLOv8' : '例如: qwen3:8b'"
-          />
-        </el-form-item>
-        <el-form-item v-if="uploadMode === 'manage'" label="服务端口" required>
-          <el-input-number v-model="uploadForm.port" :min="1" :max="65535" controls-position="right" style="width: 100%" />
-        </el-form-item>
-        <el-form-item v-if="uploadMode === 'deploy'" label="NPU 核心">
-          <el-select v-model="uploadForm.npuCore" style="width: 100%" clearable placeholder="可选，默认自动分配">
-            <el-option label="Core 0" :value="0" />
-            <el-option label="Core 1" :value="1" />
-            <el-option label="Core 2" :value="2" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="uploadMode === 'deploy'" label="检测标签">
-          <el-input
-            v-model="uploadForm.labels"
-            type="textarea"
-            :rows="2"
-            placeholder="可选，YOLO 检测类别标签，如 person,helmet"
-          />
-        </el-form-item>
-      </el-form>
-
-      <p v-if="uploadSuccess" class="upload-success">
-        {{ uploadMode === 'deploy' ? '模型服务文件导入成功，NPU 驱动已重载。' : '大模型服务纳管成功。' }}
-      </p>
-
+    <el-dialog v-model="invokeVisible" :title="`图片推理 · ${invokeModelRow?.name || ''}`" width="640px" @closed="resetInvoke">
+      <p class="invoke-hint">选择一张 jpg/png 图片，调用当前算法进行图片推理。</p>
+      <input
+        ref="invokeFileRef"
+        type="file"
+        accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+        style="display: none"
+        @change="handleInvokeFileChange"
+      />
+      <button type="button" class="invoke-zone" @click="invokeFileRef?.click()">
+        <strong>{{ invokeFile ? invokeFile.name : '点击选择推理图片' }}</strong>
+        <span>{{ invokeFile ? invokeFile.size : '支持 jpg / png' }}</span>
+      </button>
+      <img v-if="invokePreviewUrl" :src="invokePreviewUrl" alt="推理图片预览" class="invoke-preview" />
+      <div v-if="invokeResultItems.length" class="invoke-items">
+        <div v-for="(item, index) in invokeResultItems" :key="index" class="invoke-item">
+          <strong>{{ item.label || item.text || '识别结果' }}</strong>
+          <small>{{ item.score != null ? `置信度 ${formatInvokeScore(item.score)}` : item.status || '' }}</small>
+        </div>
+      </div>
+      <pre v-if="invokeResultText" class="invoke-raw">{{ invokeResultText }}</pre>
       <template #footer>
-        <el-button @click="showUploadDialog = false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="handleSubmit">
-          {{ uploadMode === 'deploy' ? '部署服务至芯片 NPU' : '纳管服务' }}
+        <el-button @click="invokeVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="invoking" :disabled="!invokeFile || invoking" @click="handleInvoke">
+          {{ invoking ? '推理中...' : '开始推理' }}
         </el-button>
       </template>
     </el-dialog>
@@ -156,144 +140,110 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Upload } from '@element-plus/icons-vue'
+import { computed, onMounted, ref } from 'vue'
+import { Cpu, Upload } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useTableHeight } from '@/utils/useTableHeight'
-import { getModelList, uploadModel, deleteModel } from '@/api/edgeNode'
-import { toViewAiModel, parsePageData } from '@/api/edgeNode/adapters.js'
-
-const tableHeight = useTableHeight(259)
+import { getModelList, getModelDetail, uploadModel, deleteModel, invokeModel } from '@/api/edgeNode'
+import { parsePageData, toViewAiModel, parseModelInvokeResult, formatIdentifyScore } from '@/api/edgeNode/adapters.js'
 
 const models = ref([])
-const loading = ref(false)
+const listLoading = ref(false)
 const uploading = ref(false)
-const uploadSuccess = ref(false)
-const showUploadDialog = ref(false)
-const uploadMode = ref('deploy')
-const fileInputRef = ref(null)
+const pagination = ref({ current: 1, size: 10, total: 0 })
 const selectedFile = ref(null)
-const pagination = ref({ current: 1, size: 100, total: 0, pages: 0 })
+const fileError = ref('')
+const fileInputRef = ref(null)
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailModel = ref(null)
+const invokeVisible = ref(false)
+const invoking = ref(false)
+const invokeModelRow = ref(null)
+const invokeFile = ref(null)
+const invokePreviewUrl = ref('')
+const invokeResultText = ref('')
+const invokeResultItems = ref([])
+const invokeFileRef = ref(null)
 
-const uploadForm = ref({
-  modelName: '',
-  modelArch: '',
-  port: null,
-  labels: '',
-  npuCore: null,
+const detailRows = computed(() => {
+  const model = detailModel.value
+  if (!model) return []
+  return [
+    { label: '模型 ID', value: model.id || '-' },
+    { label: '模型名称', value: model.name || '-' },
+    { label: '算法架构', value: model.type || '-' },
+    { label: '模型类型', value: model.modelType || '-' },
+    { label: '规格大小', value: model.size || '-' },
+    { label: '来源', value: model.sourceType || '-' },
+    { label: '状态', value: model.status || '-' },
+    { label: 'NPU 核心', value: model.coreBinding || model.npuCore || '-' },
+    { label: '算力开销', value: model.computeCost || '-' },
+    { label: '吞吐延迟', value: model.throughput || '-' },
+    { label: '访问端点', value: model.apiEndpoint || '-' },
+    { label: '文件路径', value: model.filePath || '-' },
+  ]
 })
 
-function openUploadDialog() {
-  showUploadDialog.value = true
-}
-
-function resetUploadForm() {
-  uploadMode.value = 'deploy'
-  selectedFile.value = null
-  uploadForm.value = { modelName: '', modelArch: '', port: null, labels: '', npuCore: null }
-  uploadSuccess.value = false
-  if (fileInputRef.value) fileInputRef.value.value = ''
-}
-
-function isRknnFile(file) {
-  return file.name.toLowerCase().endsWith('.rknn')
-}
-
-function handleFileChange(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-
-  if (!isRknnFile(file)) {
-    ElMessage.warning('仅支持上传 .rknn 格式的模型文件')
-    e.target.value = ''
-    selectedFile.value = null
-    return
-  }
-
-  selectedFile.value = file
-  if (!uploadForm.value.modelName) {
-    uploadForm.value.modelName = file.name
-  }
+function formatModelFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
 async function fetchModels() {
-  loading.value = true
+  listLoading.value = true
   try {
-    const { current, size } = pagination.value
-    const res = await getModelList({ current, size, keyword: '' })
+    const res = await getModelList({
+      current: pagination.value.current,
+      size: pagination.value.size,
+      keyword: '',
+    })
     const page = parsePageData(res)
-    models.value = page.records.map((m, i) => toViewAiModel(m, i))
-    pagination.value = {
-      current: page.current,
-      size: page.size,
-      total: page.total,
-      pages: page.pages,
-    }
+    models.value = page.records.map((item, index) => toViewAiModel(item, index))
+    pagination.value.total = page.total
+    pagination.value.current = page.current || pagination.value.current
   } catch {
-    /* request 拦截器已提示 */
+    models.value = []
   } finally {
-    loading.value = false
+    listLoading.value = false
   }
 }
 
-function onPageSizeChange() {
-  pagination.value.current = 1
-  fetchModels()
+function resetFileInput(event) {
+  event.currentTarget.value = ''
 }
 
-async function handleSubmit() {
-  const { modelName, modelArch, port, labels, npuCore } = uploadForm.value
-  const name = modelName.trim()
-  const arch = modelArch.trim()
+function handleFileChange(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
 
-  if (!name) {
-    ElMessage.warning('请填写服务名称')
-    return
-  }
-  if (!arch) {
-    ElMessage.warning('请填写算法架构')
+  if (!file.name.toLowerCase().endsWith('.rknn')) {
+    selectedFile.value = null
+    fileError.value = '请选择 .rknn 格式的算法模型文件'
+    event.target.value = ''
     return
   }
 
-  if (uploadMode.value === 'deploy') {
-    if (!selectedFile.value) {
-      ElMessage.warning('请先选择 .rknn 模型文件')
-      return
-    }
-    if (!isRknnFile(selectedFile.value)) {
-      ElMessage.warning('仅支持上传 .rknn 格式的模型文件')
-      return
-    }
-  } else if (port == null || port <= 0) {
-    ElMessage.warning('请填写有效的服务端口')
-    return
+  selectedFile.value = {
+    raw: file,
+    name: file.name,
+    size: formatModelFileSize(file.size),
   }
+  fileError.value = ''
+}
 
+async function handleDeploy() {
+  if (!selectedFile.value?.raw || uploading.value) return
   uploading.value = true
   try {
-    const payload = {
-      modelName: name,
-      modelArch: arch,
-    }
-    if (uploadMode.value === 'deploy') {
-      payload.file = selectedFile.value
-      if (labels.trim()) payload.labels = labels.trim()
-      if (npuCore != null) payload.npuCore = npuCore
-    } else {
-      payload.port = port
-    }
-
-    await uploadModel(payload)
-    uploadSuccess.value = true
-    ElMessage.success(
-      uploadMode.value === 'deploy'
-        ? '模型服务文件导入成功，NPU 驱动已重载。'
-        : '大模型服务纳管成功。'
-    )
+    await uploadModel({
+      file: selectedFile.value.raw,
+      modelName: selectedFile.value.name.replace(/\.rknn$/i, ''),
+      modelArch: 'YOLO',
+    })
+    ElMessage.success('模型已提交部署')
+    selectedFile.value = null
     await fetchModels()
-    setTimeout(() => {
-      showUploadDialog.value = false
-    }, 800)
   } catch {
     /* request 拦截器已提示 */
   } finally {
@@ -301,11 +251,78 @@ async function handleSubmit() {
   }
 }
 
+async function openDetail(row) {
+  detailVisible.value = true
+  detailLoading.value = true
+  detailModel.value = row
+  try {
+    const res = await getModelDetail(row.id)
+    detailModel.value = toViewAiModel(res?.data || row)
+  } catch {
+    /* 列表数据仍可展示 */
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function formatInvokeScore(score) {
+  return formatIdentifyScore(score)
+}
+
+function resetInvoke() {
+  if (invokePreviewUrl.value) URL.revokeObjectURL(invokePreviewUrl.value)
+  invokeFile.value = null
+  invokePreviewUrl.value = ''
+  invokeResultText.value = ''
+  invokeResultItems.value = []
+  if (invokeFileRef.value) invokeFileRef.value.value = ''
+}
+
+function openInvoke(row) {
+  invokeModelRow.value = row
+  resetInvoke()
+  invokeVisible.value = true
+}
+
+function handleInvokeFileChange(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (invokePreviewUrl.value) URL.revokeObjectURL(invokePreviewUrl.value)
+  invokeFile.value = {
+    raw: file,
+    name: file.name,
+    size: formatModelFileSize(file.size),
+  }
+  invokePreviewUrl.value = URL.createObjectURL(file)
+  invokeResultText.value = ''
+  invokeResultItems.value = []
+}
+
+async function handleInvoke() {
+  if (!invokeModelRow.value?.id || !invokeFile.value?.raw || invoking.value) return
+  invoking.value = true
+  try {
+    const res = await invokeModel({
+      algorithmId: invokeModelRow.value.id,
+      image: invokeFile.value.raw,
+    })
+    const parsed = parseModelInvokeResult(res?.data)
+    invokeResultText.value = parsed.text || '推理完成，无返回内容'
+    invokeResultItems.value = parsed.items
+    ElMessage.success('推理完成')
+  } catch {
+    /* request 拦截器已提示 */
+  } finally {
+    invoking.value = false
+  }
+}
+
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`确定删除模型 "${row.name}"？`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(`确定删除模型“${row.name || row.id}”吗？`, '删除确认', { type: 'warning' })
     await deleteModel(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success('模型已删除')
     await fetchModels()
   } catch {
     /* cancelled or error */
@@ -316,62 +333,202 @@ onMounted(fetchModels)
 </script>
 
 <style scoped lang="scss">
-.models-pagination {
+.models-page {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.upload-mode {
-  display: flex;
-  width: 100%;
-  margin-bottom: 14px;
-
-  :deep(.el-radio-button) {
-    flex: 1;
-
-    .el-radio-button__inner {
-      width: 100%;
-    }
-  }
+.models-layout {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: stretch;
 }
 
-.upload-desc {
+.models-page .ms-panel + .ms-panel {
+  margin-top: 0;
+}
+
+.models-list-panel,
+.models-upload-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.models-upload-panel {
+  gap: 14px;
+}
+
+.model-name {
+  font-weight: 700;
+}
+
+.mono-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color: #64748b;
-  font-size: 13px;
-  margin: 0 0 14px;
-  line-height: 1.5;
 }
 
-.upload-dropzone {
+.model-id {
+  white-space: nowrap;
+}
+
+.upload-zone {
+  flex: 1;
+  min-height: 180px;
+  width: 100%;
+  padding: 20px;
   border: 2px dashed #e2e8f0;
   border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f8fafc;
-  padding: 20px;
-  cursor: pointer;
-  min-height: 100px;
   gap: 6px;
-  color: #64748b;
-  margin-bottom: 16px;
-
-  span {
-    font-size: 12px;
-    font-weight: 600;
-    color: #1e293b;
-    text-align: center;
-    word-break: break-all;
-  }
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.2s, background-color 0.2s;
 }
 
-.upload-success {
-  color: #22c55e;
+.upload-zone:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.upload-zone-icon {
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.upload-zone strong {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  word-break: break-all;
+}
+
+.upload-zone span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.upload-error {
+  color: #ef4444;
   font-size: 12px;
   font-weight: 600;
   text-align: center;
-  margin: 8px 0 0;
+  margin: 0;
+}
+
+.deploy-btn {
+  width: 100%;
+}
+
+.model-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.model-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.model-detail-row strong {
+  color: #1e293b;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-all;
+}
+
+.invoke-hint {
+  margin: -8px 0 12px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.invoke-zone {
+  width: 100%;
+  padding: 18px;
+  border: 2px dashed #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.invoke-zone strong {
+  font-size: 13px;
+}
+
+.invoke-zone span {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.invoke-preview {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  margin-top: 12px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.invoke-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.invoke-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.invoke-item strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.invoke-item small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.invoke-raw {
+  margin: 12px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 180px;
+  overflow: auto;
+}
+
+@media (max-width: 1024px) {
+  .models-layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

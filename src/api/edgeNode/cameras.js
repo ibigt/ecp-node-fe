@@ -5,7 +5,7 @@ export function getCameraList(data) {
 }
 
 export function getCameraDetail(id) {
-  return request({ url: `/api/cameras/${id}`, method: 'get' })
+  return request({ url: '/api/cameras/detail', method: 'post', data: { id } })
 }
 
 export function createCamera(data) {
@@ -13,11 +13,11 @@ export function createCamera(data) {
 }
 
 export function updateCamera(data) {
-  return request({ url: '/api/cameras/update', method: 'put', data })
+  return request({ url: '/api/cameras/update', method: 'post', data })
 }
 
 export function deleteCamera(id) {
-  return request({ url: `/api/cameras/${id}`, method: 'delete' })
+  return request({ url: '/api/cameras/delete', method: 'post', data: { id } })
 }
 
 export function testCameraConnection(data) {
@@ -30,12 +30,17 @@ export function getCameraStreamUrl(id) {
 
 /** 查询可用于视频终端关联的算法列表 */
 export function getCameraAlgorithmList() {
-  return request({ url: '/api/cameras/list/algorithm', method: 'get' })
+  return request({ url: '/api/cameras/list/algorithm', method: 'post' })
 }
 
 /** 更新视频终端关联算法 */
 export function updateCameraAlgorithm(data) {
-  return request({ url: '/api/cameras/update/algorithm', method: 'put', data })
+  return request({ url: '/api/cameras/update/algorithm', method: 'post', data })
+}
+
+/** 视频流设备通道树（分屏展示） */
+export function getCameraChannelTree() {
+  return request({ url: '/api/cameras/channel-tree', method: 'post' })
 }
 
 /** 算法识别摄像头 */
@@ -43,6 +48,7 @@ export function identifyCameraAlgorithm(data) {
   return request({
     url: '/api/cameras/identify/algorithm',
     method: 'post',
+    timeout: 120000,
     data: {
       cameraId: data.cameraId ?? '',
       modelId: data.modelId ?? '',

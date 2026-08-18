@@ -34,16 +34,24 @@
           <span>CPU: {{ nodeStats.cpuUsage ?? 0 }}%</span>
         </div>
         <div class="sys-stat-pill">
-          <el-icon class="sys-stat-icon sys-stat-icon--npu"><TrendCharts /></el-icon>
-          <span>NPU: {{ nodeStats.npuUsage ?? 0 }}%</span>
+          <el-icon class="sys-stat-icon sys-stat-icon--gpu"><Cpu /></el-icon>
+          <span>GPU: {{ nodeStats.gpuUsage ?? 0 }}%</span>
         </div>
         <div class="sys-stat-pill">
           <el-icon class="sys-stat-icon sys-stat-icon--ram"><Coin /></el-icon>
           <span>RAM: {{ nodeStats.ramUsage ?? 0 }}%</span>
         </div>
         <div class="sys-stat-pill">
-          <el-icon class="sys-stat-icon sys-stat-icon--disk"><Monitor /></el-icon>
-          <span>磁盘: {{ nodeStats.diskUsage ?? 0 }}%</span>
+          <svg class="sys-stat-icon sys-stat-icon--temp" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>温度: {{ deviceTemperature }}</span>
         </div>
         <div class="sys-stat-pill sys-stat-pill--clock">
           <el-icon class="sys-stat-icon sys-stat-icon--clock"><Clock /></el-icon>
@@ -170,16 +178,18 @@ import {
   Clock,
   Coin,
   Cpu,
+  Document,
   HomeFilled,
   Link,
   Monitor,
+  Picture,
+  SetUp,
   Setting,
   Upload,
   User,
   VideoCamera,
   VideoPlay,
   Warning,
-  TrendCharts,
 } from '@element-plus/icons-vue'
 import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
 import { mergeBreadcrumbWithSidebarHead, resolveSidebarMenuLeaf } from '@/utils/sidebarBreadcrumb'
@@ -193,6 +203,8 @@ const menuIconMap = {
   HomeFilled: markRaw(HomeFilled),
   ChatDotRound: markRaw(ChatDotRound),
   Cpu: markRaw(Cpu),
+  Picture: markRaw(Picture),
+  SetUp: markRaw(SetUp),
   VideoCamera: markRaw(VideoCamera),
   Warning: markRaw(Warning),
   Upload: markRaw(Upload),
@@ -201,6 +213,7 @@ const menuIconMap = {
   Monitor: markRaw(Monitor),
   Clock: markRaw(Clock),
   Setting: markRaw(Setting),
+  Document: markRaw(Document),
   User: markRaw(User),
 }
 
@@ -217,6 +230,14 @@ const brandTitle = '边缘智算平台'
 const userMenuOpen = ref(false)
 const navbarUserRef = ref(null)
 const timeStr = ref(new Date().toLocaleTimeString())
+
+const deviceTemperature = computed(() => {
+  const temps = [nodeStats.value?.tempCpu, nodeStats.value?.tempNPU].filter(
+    (v) => v != null && v !== '' && Number.isFinite(Number(v)),
+  )
+  if (!temps.length) return '-'
+  return `${Math.max(...temps.map(Number))}°C`
+})
 
 let clockTimer = null
 
@@ -262,7 +283,7 @@ function getFirstAvailableMenuPath() {
 }
 
 const SECTION_REDIRECTS = {
-  '/ai': '/ai/assistant',
+  '/ai': '/ai/algorithms',
   '/terminal': '/terminal/video',
   '/alarm': '/alarm/video',
   '/data': '/data/report',
@@ -500,7 +521,9 @@ onUnmounted(() => {
   color: #f59e0b;
 }
 
-.sys-stat-icon--npu {
+.sys-stat-icon--temp {
+  width: 14px;
+  height: 14px;
   color: #8b5cf6;
 }
 

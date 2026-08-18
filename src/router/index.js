@@ -26,7 +26,7 @@ const routes = [
       },
       {
         path: 'ai',
-        redirect: '/ai/assistant',
+        redirect: '/ai/algorithms',
       },
       {
         path: 'ai/assistant',
@@ -35,10 +35,22 @@ const routes = [
         meta: { title: '智能助手', breadcrumb: [{ label: 'AI管理' }, { label: '智能助手' }] },
       },
       {
+        path: 'ai/algorithms',
+        name: 'AiAlgorithms',
+        component: () => import('../views/edgeNode/ai/AiAlgorithms.vue'),
+        meta: { title: '算法管理', breadcrumb: [{ label: 'AI管理' }, { label: '算法管理' }] },
+      },
+      {
         path: 'ai/models',
         name: 'AiModels',
         component: () => import('../views/edgeNode/ai/AiModels.vue'),
         meta: { title: '模型服务', breadcrumb: [{ label: 'AI管理' }, { label: '模型服务' }] },
+      },
+      {
+        path: 'ai/analysis',
+        name: 'AiManualAnalysis',
+        component: () => import('../views/edgeNode/ai/AiManualAnalysis.vue'),
+        meta: { title: '手动解析', breadcrumb: [{ label: 'AI管理' }, { label: '手动解析' }] },
       },
       {
         path: 'terminal',
@@ -113,6 +125,12 @@ const routes = [
         name: 'SystemConfig',
         component: () => import('../views/edgeNode/system/SystemConfig.vue'),
         meta: { title: '系统配置', breadcrumb: [{ label: '系统管理' }, { label: '系统配置' }] },
+      },
+      {
+        path: 'settings/logs',
+        name: 'SystemLogs',
+        component: () => import('../views/edgeNode/system/SystemLogs.vue'),
+        meta: { title: '运行日志', breadcrumb: [{ label: '系统管理' }, { label: '运行日志' }] },
       },
       {
         path: 'settings/user',

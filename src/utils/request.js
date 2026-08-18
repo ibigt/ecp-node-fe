@@ -32,6 +32,10 @@ service.interceptors.request.use(
 // 响应拦截器
 service.interceptors.response.use(
   response => {
+    if (response.config?.responseType === 'blob') {
+      return response.data
+    }
+
     const res = response.data
 
     // 业务逻辑错误（code 不等于 200 且不等于 0 时视为错误）

@@ -17,8 +17,10 @@ export const sidebarStaticMenus = [
     name: 'AI管理',
     type: 'directory',
     children: [
-      { id: 'ai-assistant', menuKey: 'ai-assistant', name: '智能助手', path: '/ai/assistant', type: 'menu', icon: 'ChatDotRound' },
-      { id: 'ai-models', menuKey: 'ai-models', name: '模型服务', path: '/ai/models', type: 'menu', icon: 'Cpu' },
+      { id: 'ai-assistant', menuKey: 'ai-assistant', name: '智能助手', path: '/ai/assistant', type: 'menu', icon: 'ChatDotRound', hidden: true },
+      { id: 'ai-algorithms', menuKey: 'ai-algorithms', name: '算法管理', path: '/ai/algorithms', type: 'menu', icon: 'SetUp' },
+      { id: 'ai-models', menuKey: 'ai-models', name: '模型服务', path: '/ai/models', type: 'menu', icon: 'Cpu', hidden: true },
+      { id: 'ai-analysis', menuKey: 'ai-analysis', name: '手动解析', path: '/ai/analysis', type: 'menu', icon: 'Picture' },
     ],
   },
   {
@@ -45,7 +47,7 @@ export const sidebarStaticMenus = [
     name: '数据管理',
     type: 'directory',
     children: [
-      { id: 'data-report', menuKey: 'data-report', name: '数据上报', path: '/data/report', type: 'menu', icon: 'Upload' },
+      { id: 'data-report', menuKey: 'data-report', name: '数据上报', path: '/data/report', type: 'menu', icon: 'Upload', hidden: true },
       { id: 'data-recording', menuKey: 'data-recording', name: '视频录像', path: '/data/recording', type: 'menu', icon: 'VideoPlay' },
     ],
   },
@@ -67,6 +69,7 @@ export const sidebarStaticMenus = [
       { id: 'system-info', menuKey: 'system-info', name: '系统信息', path: '/settings/info', type: 'menu', icon: 'Monitor', hidden: true },
       { id: 'system-time', menuKey: 'system-time', name: '时间配置', path: '/settings/time', type: 'menu', icon: 'Clock', hidden: true },
       { id: 'system-config', menuKey: 'system-config', name: '系统配置', path: '/settings/config', type: 'menu', icon: 'Setting', hidden: true },
+      { id: 'system-logs', menuKey: 'system-logs', name: '运行日志', path: '/settings/logs', type: 'menu', icon: 'Document' },
       { id: 'user-mgmt', menuKey: 'user-mgmt', name: '用户管理', path: '/settings/user', type: 'menu', icon: 'User' },
     ],
   },

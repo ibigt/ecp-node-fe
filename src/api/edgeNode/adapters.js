@@ -1,4 +1,6 @@
 import { getZlmFlvBaseUrl, getZlmRtspBase } from '@/config/zlm.js'
+import { getProtocolStream, normalizeAccessProtocol } from '@/utils/videoTerminal.js'
+import { createNvrRecordingSource } from '@/utils/nvrPlayback.js'
 
 /** 边缘节点 API 字段与页面结构的互转 */
 
@@ -61,7 +63,8 @@ export function normalizeStreamUrl(streamUrl, id) {
 export function resolveRtspDisplayUrl(cam) {
   if (!cam) return ''
   if (cam.rtspUrl) return cam.rtspUrl
-  const { cameraBrand, ip, port = 554, streamType } = cam
+  const ip = cam.ip || cam.endpoint
+  const { cameraBrand, port = 554, streamType } = cam
   if (!ip) return ''
   if (cameraBrand === 'HIKVISION') {
     const channel = streamType === 'sub' ? '102' : '101'
@@ -74,25 +77,60 @@ export function resolveRtspDisplayUrl(cam) {
   return `rtsp://${ip}:${port}/`
 }
 
+function toOptionalNumber(value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
 /** /api/dashboard/overview → 页面统一 stats 结构 */
 export function toViewNodeStats(overview = {}) {
+  const ramPercent = overview.ramPercent ?? overview.ramUsage
+  const diskPercent = overview.diskPercent ?? overview.diskUsage
+  const temperature = overview.deviceTemperature ?? overview.tempCpu
   return {
     cpuUsage: parsePercent(overview.cpuUsage),
+    gpuUsage: parsePercent(overview.gpuUsage),
     npuUsage: parsePercent(overview.npuUsage),
-    ramUsage: parsePercent(overview.ramUsage),
-    diskUsage: parsePercent(overview.diskUsage),
+    ramUsage: parsePercent(ramPercent),
+    diskUsage: parsePercent(diskPercent),
+    cpuCores: toOptionalNumber(overview.cpuCores),
+    npuTopsUsed: toOptionalNumber(overview.npuTopsUsed),
+    npuTopsTotal: toOptionalNumber(overview.npuTopsTotal),
+    ramUsed: toOptionalNumber(overview.ramUsage),
+    ramTotal: toOptionalNumber(overview.ramTotal),
+    diskUsed: toOptionalNumber(overview.diskUsed),
+    diskTotal: toOptionalNumber(overview.diskTotal),
+    tempCpu: toOptionalNumber(temperature),
+    tempNPU: toOptionalNumber(overview.tempNPU ?? temperature),
     iotTotal: overview.iotTotal ?? 0,
     iotOnline: overview.iotOnline ?? 0,
     cameraChannels: overview.cameraChannels ?? 0,
     pendingAlarms: overview.pendingAlarms ?? 0,
-    systemUptime: overview.uptime || '-',
-    firmwareVersion: '-',
-    npuModel: '-',
-    cpuSerial: '-',
-    macAddress: '-',
-    macEth1: '-',
+    systemUptime: overview.systemUptime || overview.uptime || '-',
+    firmwareVersion: overview.firmwareVersion || '-',
+    npuModel: overview.npuModel || '-',
+    cpuSerial: overview.cpuSerial || '-',
+    macAddress: overview.macAddress || '-',
+    macEth1: overview.eth1Mac || overview.macEth1 || '-',
     isAuthorized: false,
     licenseKey: '',
+  }
+}
+
+/** /api/dashboard/metrics/realtime → 覆盖仪表盘实时资源字段 */
+export function applyRealtimeMetrics(stats = {}, metrics = {}) {
+  const temperature = toOptionalNumber(metrics.temperature)
+  return {
+    ...stats,
+    cpuUsage: parsePercent(metrics.cpuUsage ?? stats.cpuUsage),
+    gpuUsage: parsePercent(metrics.gpuUsage ?? stats.gpuUsage),
+    ramUsage: parsePercent(metrics.ramPercent ?? stats.ramUsage),
+    npuUsage: parsePercent(metrics.npuUsage ?? stats.npuUsage),
+    npuTopsUsed: toOptionalNumber(metrics.npuTopsUsed) ?? stats.npuTopsUsed,
+    tempCpu: temperature ?? stats.tempCpu,
+    tempNPU: temperature ?? stats.tempNPU,
+    sampleTime: metrics.sampleTime || stats.sampleTime,
   }
 }
 
@@ -103,6 +141,14 @@ export function resolveSnapshotUrl(path) {
   if (!value) return ''
   if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) {
     return value
+  }
+  // JPEG 纯 base64 误放在 path 字段
+  if (value.startsWith('/9j/')) {
+    return resolveSnapshotData(value)
+  }
+  // 非文件路径占位值（如手动解析的 manual_import），不能当 img src
+  if (!/[\\/]/.test(value) && !/\.(jpe?g|png|webp|gif|bmp)$/i.test(value)) {
+    return ''
   }
   return value.replace(/^\/\.\//, '/')
 }
@@ -123,10 +169,21 @@ export function resolveSnapshotData(data) {
   return `data:image/jpeg;base64,${value}`
 }
 
-/** 优先 snapshotData，其次 snapshotPath */
+/** 优先 snapshotBase64（真实 list 接口），其次 snapshotData，最后才是真实路径 snapshotPath */
 export function resolveAlarmSnapshot(record) {
   if (!record) return ''
-  return resolveSnapshotData(record.snapshotData) || resolveSnapshotUrl(record.snapshotPath)
+  return (
+    resolveSnapshotData(record.snapshotBase64) ||
+    resolveSnapshotData(record.snapshotData) ||
+    resolveSnapshotUrl(record.snapshotPath)
+  )
+}
+
+function toConfidencePercent(value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  if (!Number.isFinite(n)) return null
+  return n <= 1 ? n * 100 : n
 }
 
 function trimAlertName(name) {
@@ -268,8 +325,10 @@ export function toViewAlarm(record) {
     level: record.level,
     time: record.time,
     snapshotPath: resolveSnapshotUrl(record.snapshotPath),
-    snapshotData: record.snapshotData ?? '',
+    snapshotData: record.snapshotData ?? record.snapshotBase64 ?? '',
+    snapshotBase64: record.snapshotBase64 ?? '',
     snapshotUrl,
+    confidence: toConfidencePercent(record.confidence),
     boxJson,
     yoloBoxJson: record.yoloBoxJson ?? boxJson,
     detectionBoxes,
@@ -278,6 +337,25 @@ export function toViewAlarm(record) {
     isConfirmed: isAlarmConfirmed(record.confirmed),
     ai_file: snapshotUrl,
     source_id: record.cameraId,
+  }
+}
+
+export function toViewDetectedObject(obj) {
+  if (!obj) return null
+  const x = Number(obj.x)
+  const y = Number(obj.y)
+  const w = Number(obj.w)
+  const h = Number(obj.h)
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null
+  const score = Number(obj.score)
+  return {
+    label: String(obj.label ?? '').trim(),
+    score: Number.isFinite(score) ? score : null,
+    x,
+    y,
+    w,
+    h,
+    type: obj.type || 'info',
   }
 }
 
@@ -290,6 +368,25 @@ export function toViewCameraTerminal(cam) {
     cam.roiH != null
   const rtspDisplay = resolveRtspDisplayUrl(cam)
   const modelIds = Array.isArray(cam.modelIds) ? [...cam.modelIds] : []
+  const detectedObjects = Array.isArray(cam.detectedObjects)
+    ? cam.detectedObjects.map(toViewDetectedObject).filter(Boolean)
+    : []
+  const ip = cam.ip || cam.endpoint || ''
+  // 列表实际返回完整 CameraTerminal：品牌与接入协议独立（如 HIKVISION + rtsp）
+  const accessProtocol = normalizeAccessProtocol(cam.accessProtocol || cam.protocol)
+  const streamMode = cam.streamType === 'sub' ? '子码流' : '主码流'
+  const firstChannel = Array.isArray(cam.channels) ? cam.channels[0] : null
+  const channelName = firstChannel?.channelName || cam.channelName || `${cam.name}${streamMode}`
+  const recordingSource =
+    cam.recordingSource ||
+    createNvrRecordingSource({
+      accessProtocol,
+      cameraBrand: cam.cameraBrand,
+      cameraId: cam.id,
+      cameraName: cam.name,
+      endpoint: ip,
+      port: cam.port,
+    })
   return {
     id: cam.id,
     name: cam.name,
@@ -306,18 +403,116 @@ export function toViewCameraTerminal(cam) {
             h: cam.roiH ?? 0,
           },
         ]
-      : [],
+      : Array.isArray(cam.roi)
+        ? cam.roi
+        : [],
+    detectedObjects,
     cameraBrand: cam.cameraBrand,
-    ip: cam.ip,
+    accessProtocol,
+    streamProtocol: cam.streamProtocol || getProtocolStream(accessProtocol),
+    endpoint: ip,
+    ip,
     port: cam.port,
     username: cam.username,
     password: cam.password,
     streamType: cam.streamType,
+    channelId: cam.channelId || `${cam.id}-channel-01`,
+    channelName,
+    channelNo: firstChannel?.channelNumber || cam.channelNo || cam.accessConfig?.channelNo || (cam.streamType === 'sub' ? '子码流' : '1'),
+    cameraDeviceId: cam.cameraDeviceId,
+    recordingSource: recordingSource || undefined,
+    accessConfig: {
+      username: cam.username,
+      password: cam.password,
+      endpoint: ip,
+      port: cam.port,
+      streamMode,
+      rtspUrl: rtspDisplay,
+      channelNo: firstChannel?.channelNumber || cam.channelNo || cam.accessConfig?.channelNo || '',
+    },
     modelIds,
+    algorithmCount: cam.algorithmCount ?? modelIds.length,
+    fps: cam.fps,
+    remark: cam.remark ?? '',
+    passwordConfigured: cam.passwordConfigured,
+    channels: Array.isArray(cam.channels) ? cam.channels : [],
+    algorithms: Array.isArray(cam.algorithms) ? cam.algorithms : [],
     _raw: {
       ...cam,
       modelIds,
+      detectedObjects,
     },
+  }
+}
+
+function unwrapCameraDetailPayload(raw) {
+  if (!raw || typeof raw !== 'object') return raw
+  if (raw.id) return raw
+  if (raw.data && typeof raw.data === 'object') return raw.data
+  return raw
+}
+
+/** /api/cameras/detail CameraDetailVO → 详情弹窗结构 */
+export function toViewCameraDetail(raw, previous) {
+  const detail = unwrapCameraDetailPayload(raw)
+  if (!detail) return previous || null
+  const algorithms = Array.isArray(detail.algorithms) ? detail.algorithms : []
+  const algorithmIds = algorithms.map((item) => item.id).filter(Boolean)
+  const hasRoi =
+    detail.roiX != null ||
+    detail.roiY != null ||
+    detail.roiW != null ||
+    detail.roiH != null
+  const prevRoi = previous?.roi?.[0]
+  const view = toViewCameraTerminal({
+    ...previous?._raw,
+    ...previous,
+    ...detail,
+    ip: detail.endpoint || detail.ip || previous?.ip || previous?.endpoint,
+    endpoint: detail.endpoint || previous?.endpoint || detail.ip || previous?.ip,
+    cameraBrand: detail.cameraBrand || previous?.cameraBrand,
+    password: detail.password ?? previous?.password,
+    modelIds: algorithmIds.length
+      ? algorithmIds
+      : Array.isArray(detail.modelIds)
+        ? detail.modelIds
+        : (previous?.modelIds || []),
+    roiX: hasRoi ? detail.roiX : (previous?._raw?.roiX ?? prevRoi?.x),
+    roiY: hasRoi ? detail.roiY : (previous?._raw?.roiY ?? prevRoi?.y),
+    roiW: hasRoi ? detail.roiW : (previous?._raw?.roiW ?? prevRoi?.w),
+    roiH: hasRoi ? detail.roiH : (previous?._raw?.roiH ?? prevRoi?.h),
+    detectedObjects: Array.isArray(detail.detectedObjects)
+      ? detail.detectedObjects
+      : (previous?.detectedObjects || previous?._raw?.detectedObjects || []),
+  })
+  return {
+    ...view,
+    fps: detail.fps ?? view.fps,
+    remark: detail.remark ?? '',
+    passwordConfigured: detail.passwordConfigured,
+    streamType: detail.streamType || view.streamType,
+    channels: Array.isArray(detail.channels) ? detail.channels : view.channels,
+    algorithms: algorithms.map((item) => ({
+      id: item.id,
+      label: item.name || item.id,
+      name: item.name || item.id,
+      type: item.type || '',
+      model: item.model || '',
+      riskLevel: item.riskLevel || '',
+      status: '已关联',
+    })),
+  }
+}
+
+/** /api/cameras/update 防区请求体 */
+export function toApiCameraRoi(id, roi) {
+  const box = Array.isArray(roi) ? roi[0] : roi
+  return {
+    id,
+    roiX: Number(box?.x) || 0,
+    roiY: Number(box?.y) || 0,
+    roiW: Number(box?.w) || 0,
+    roiH: Number(box?.h) || 0,
   }
 }
 
@@ -328,6 +523,7 @@ export function toApiCameraTerminal(viewCam, roi) {
     id: raw.id ?? viewCam.id,
     name: raw.name ?? viewCam.name,
     cameraBrand: raw.cameraBrand ?? viewCam.cameraBrand ?? 'GENERIC',
+    accessProtocol: raw.accessProtocol ?? viewCam.accessProtocol ?? 'rtsp',
     ip: raw.ip ?? viewCam.ip ?? '',
     port: raw.port ?? viewCam.port ?? 554,
     username: raw.username ?? viewCam.username ?? '',
@@ -374,7 +570,7 @@ export function toViewAiModel(model, index = 0) {
     type: model.modelArch ?? '',
     modelType: model.modelType ?? '',
     size: model.size ?? '-',
-    npuCore: model.npuCore ?? '-',
+    npuCore: model.coreBinding ?? model.npuCore ?? '-',
     sourceType: model.sourceType ?? '-',
     status: model.status ?? '-',
     filePath: model.filePath,
@@ -892,16 +1088,16 @@ export function applyPlayUrlToRecording(record, playUrl) {
 }
 
 export function toViewVideoRecording(record, index = 0, cameraId = '') {
-  const playbackUri = record.playbackUri ?? ''
+  const playbackUri = record.playbackUri ?? record.playbackUrl ?? ''
   const sourceId = record.cameraId ?? cameraId
   return {
-    id: `${record.cameraName}-${record.startTime}-${index}`,
+    id: record.id || `${record.cameraName}-${record.startTime}-${index}`,
     source_id: sourceId,
     source_name: record.cameraName,
     describe: record.cameraName,
     file_name: buildRecordingFileName(record.cameraName, record.startTime),
     file_size: resolveRecordingFileSize(record),
-    time_len: record.timeLen ?? 0,
+    time_len: record.timeLen ?? record.durationSeconds ?? 0,
     synced: Boolean(record.synced),
     relative_path: resolvePlaybackRelativePath(playbackUri),
     list_playback_uri: playbackUri,
@@ -917,6 +1113,31 @@ export function toViewVideoRecording(record, index = 0, cameraId = '') {
   }
 }
 
+function mapNvrRecordType(record) {
+  const value = record?.recordType ?? record?.video_record_type ?? record?.videoRecordType
+  if (value === 'alarm' || value === 2) return 'alarm'
+  if (value === 'manual' || value === 3) return 'manual'
+  return 'continuous'
+}
+
+/** ISAPI 录像记录 → NVR 检索列表行 */
+export function toViewNvrRecording(record, source, channel, index = 0) {
+  const view = toViewVideoRecording(record, index, source?.cameraId)
+  const playbackUri = record.playbackUri ?? record.playbackUrl ?? ''
+  const isDirectUrl = typeof playbackUri === 'string' && /^https?:\/\//i.test(playbackUri) && !playbackUri.toLowerCase().includes('rtsp')
+  return {
+    ...view,
+    nvrId: source?.nvrId,
+    cameraId: source?.cameraId,
+    channelId: channel?.id,
+    recordType: mapNvrRecordType(record),
+    durationSeconds: Number(record.timeLen ?? record.durationSeconds ?? view.time_len ?? 0),
+    playbackUrl: isDirectUrl ? playbackUri : '',
+    status: playbackUri ? 'ready' : 'unavailable',
+    streamProtocol: source?.protocol || channel?.streamProtocol || 'SDK',
+  }
+}
+
 const USER_ROLE_LABELS = {
   Admin: '管理员 (Admin)',
   Operator: '操作员 (Operator)',
@@ -929,6 +1150,17 @@ const USER_ROLE_VALUES = {
   '只读访客 (Guest)': 'Guest',
 }
 
+function toViewUserStatus(status) {
+  if (status === 'enabled' || status === 'active') return 'active'
+  if (status === 'disabled') return 'disabled'
+  return status || 'active'
+}
+
+function toApiUserStatus(status) {
+  if (status === 'disabled') return 'disabled'
+  return 'enabled'
+}
+
 export function toViewUserAccount(user) {
   if (!user) return user
   return {
@@ -936,7 +1168,7 @@ export function toViewUserAccount(user) {
     username: user.username,
     role: USER_ROLE_LABELS[user.role] || user.role,
     email: user.email || '无',
-    status: user.status || 'active',
+    status: toViewUserStatus(user.status),
     regDate: user.regDate || '-',
   }
 }
@@ -947,11 +1179,227 @@ export function toApiUserAccount(form) {
     username: form.username?.trim(),
     role: roleKey,
     email: form.email?.trim() || '',
-    status: form.status || 'active',
+    status: toApiUserStatus(form.status),
     regDate: form.regDate || new Date().toISOString().split('T')[0],
   }
   if (form.id) payload.id = form.id
   const pwd = form.password || form.passwordHash
   if (pwd) payload.passwordHash = pwd
   return payload
+}
+
+const RISK_COLORS = {
+  warning: '#f59e0b',
+  critical: '#ef4444',
+  fatal: '#991b1b',
+}
+
+const RISK_LABELS = {
+  warning: '一般告警',
+  critical: '重要告警',
+  fatal: '高危告警',
+}
+
+export function toViewAlgorithmCatalogItem(item) {
+  if (!item?.id) return null
+  return {
+    id: item.id,
+    name: item.name || item.id,
+    type: item.type || '',
+    model: item.model || '',
+    riskLevel: item.riskLevel || 'warning',
+  }
+}
+
+/** /api/ai/bindings 下拉选项 → id + name */
+export function toViewIdNameOption(item) {
+  if (!item?.id) return null
+  return {
+    id: item.id,
+    name: item.name || item.id,
+  }
+}
+
+export function parseModelInvokeResult(data) {
+  if (data == null || data === '') return { text: '', items: [] }
+  if (typeof data === 'string') {
+    const trimmed = data.trim()
+    try {
+      const parsed = JSON.parse(trimmed)
+      const list = Array.isArray(parsed) ? parsed : [parsed]
+      return { text: trimmed, items: parseIdentifyAlgorithmResponse(list) }
+    } catch {
+      return { text: trimmed, items: [] }
+    }
+  }
+  if (Array.isArray(data)) {
+    return { text: JSON.stringify(data, null, 2), items: parseIdentifyAlgorithmResponse(data) }
+  }
+  return {
+    text: JSON.stringify(data, null, 2),
+    items: parseIdentifyAlgorithmResponse([data]),
+  }
+}
+
+export function toViewBinding(binding = {}) {
+  return {
+    id: binding.id || '',
+    name: binding.name || '',
+    enabled: binding.enabled !== false,
+    algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
+    cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    timing: {
+      confirmDurationSeconds: binding.timing?.confirmDurationSeconds ?? 3,
+      repeatMode: binding.timing?.repeatMode || 'once',
+      repeatIntervalValue: binding.timing?.repeatIntervalValue ?? 1,
+      repeatIntervalUnit: binding.timing?.repeatIntervalUnit || 'hour',
+      clearDurationSeconds: binding.timing?.clearDurationSeconds ?? 15,
+      confidence: binding.timing?.confidence ?? 75,
+    },
+  }
+}
+
+export function toApiBinding(binding = {}) {
+  const payload = {
+    name: binding.name?.trim() || '',
+    enabled: binding.enabled !== false,
+    algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
+    cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    timing: {
+      confirmDurationSeconds: Number(binding.timing?.confirmDurationSeconds) || 0,
+      repeatMode: binding.timing?.repeatMode || 'once',
+      repeatIntervalValue: Number(binding.timing?.repeatIntervalValue) || 1,
+      repeatIntervalUnit: binding.timing?.repeatIntervalUnit || 'hour',
+      clearDurationSeconds: Number(binding.timing?.clearDurationSeconds) || 1,
+      confidence: Number(binding.timing?.confidence) || 75,
+    },
+  }
+  if (binding.id) payload.id = binding.id
+  return payload
+}
+
+export function toViewBindingOverview(data = {}) {
+  return {
+    totalBindings: data.totalBindings ?? 0,
+    enabledBindings: data.enabledBindings ?? 0,
+    activeCombos: data.activeCombos ?? 0,
+    coveredCameras: data.coveredCameras ?? 0,
+  }
+}
+
+function parseDeviceAddress(address) {
+  if (!address) return { ip: '', port: 554 }
+  const [ip, port] = String(address).split(':')
+  return { ip: ip || '', port: Number(port) || 554 }
+}
+
+/** /api/cameras/channel-tree → 分屏通道树 */
+export function toViewChannelTree(nodes = []) {
+  return (Array.isArray(nodes) ? nodes : []).map((dev) => {
+    const address = parseDeviceAddress(dev.address)
+    return {
+      id: dev.id || dev.cameraId,
+      cameraId: dev.cameraId || dev.id,
+      name: dev.name || '',
+      protocol: dev.protocol || '',
+      address: dev.address || '',
+      status: dev.status,
+      metrics: (dev.channels || []).map((channel) => ({
+        id: channel.id,
+        cameraId: channel.cameraId || dev.cameraId || dev.id,
+        describe: channel.describe || channel.identifier || channel.id,
+        identifier: channel.identifier || '',
+        rtspUrl: channel.playUrl || '',
+        streamUrl: channel.streamUrl || channel.playUrl || '',
+        streamProtocol: channel.streamProtocol || '',
+        protocol_config: address,
+      })),
+    }
+  })
+}
+
+export function toViewSystemLog(log, index = 0) {
+  const category = log?.category || 'system'
+  return {
+    id: log?.id || `system-log-${index + 1}`,
+    category,
+    categoryLabel: log?.categoryLabel || '',
+    source: log?.source || category,
+    level: ['info', 'success', 'warning', 'error'].includes(log?.level) ? log.level : 'info',
+    time: log?.time || '--',
+    message: log?.message || '暂无日志内容',
+    operator: log?.operator || '',
+  }
+}
+
+export function toViewManualRecord(record) {
+  if (!record) return null
+  const detections = (record.detections || []).map((item, index) => {
+    const severity = item.severity || 'warning'
+    return {
+      id: item.id || `detection-${index}`,
+      algorithmId: item.algorithmId || '',
+      algorithmName: item.algorithmName || item.algorithmId || '',
+      label: item.label || '',
+      confidence: item.confidence ?? 0,
+      severity,
+      color: RISK_COLORS[severity] || '#2563eb',
+      x: item.x ?? 0,
+      y: item.y ?? 0,
+      w: item.w ?? 0,
+      h: item.h ?? 0,
+      startSeconds: item.startSeconds ?? 0,
+      endSeconds: item.endSeconds ?? 0,
+    }
+  })
+  const alerts = (record.alerts || []).map((item, index) => {
+    const level = item.level || 'warning'
+    return {
+      id: item.id || `alert-${index}`,
+      title: item.title || '',
+      level,
+      levelLabel: RISK_LABELS[level] || '一般告警',
+      color: RISK_COLORS[level] || '#2563eb',
+      message: item.message || '',
+      detectionId: item.detectionId || '',
+    }
+  })
+  const algorithmIds = Array.isArray(record.algorithmIds) ? [...record.algorithmIds] : []
+  return {
+    id: record.id,
+    mediaType: record.mediaType || 'image',
+    fileName: record.fileName || '',
+    aiFile: record.aiFile || '',
+    sourceId: record.sourceId || '',
+    cameraName: record.cameraName || '',
+    algorithmIds,
+    time: record.time || '',
+    confirmed: record.confirmed === 1 || record.confirmed === true ? 1 : 0,
+    processingNote: record.processingNote || '',
+    confirmedAt: record.confirmedAt || '',
+    detections,
+    alerts,
+    analyzedAt: record.time || '',
+    selectedAlgorithms: algorithmIds.map((id) => {
+      const matched = detections.find((item) => item.algorithmId === id)
+      return { id, name: matched?.algorithmName || id }
+    }),
+  }
+}
+
+export function toViewAnalysisTask(task = {}) {
+  const logs = Array.isArray(task.logs) ? task.logs.map((log) => ({
+    time: log.time || '',
+    level: log.level || 'info',
+    message: log.message || '',
+  })) : []
+  return {
+    taskId: task.taskId || '',
+    status: task.status || '',
+    progress: Number(task.progress) || 0,
+    phase: task.phase || '',
+    logs,
+    result: task.result ? toViewManualRecord(task.result) : null,
+    error: task.error || '',
+  }
 }

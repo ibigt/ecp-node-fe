@@ -3,9 +3,11 @@ import {
   getDashboardOverview,
   getRecentAlerts,
   getCameraList,
+  getRealtimeMetrics,
 } from '@/api/edgeNode'
 import {
   toViewNodeStats,
+  applyRealtimeMetrics,
   toViewAlarm,
   toViewCameraTerminal,
   parsePageData,
@@ -16,9 +18,19 @@ const POLL_INTERVAL_MS = 5000
 
 const nodeStats = ref({
   cpuUsage: 0,
+  gpuUsage: 0,
   npuUsage: 0,
   ramUsage: 0,
   diskUsage: 0,
+  cpuCores: null,
+  npuTopsUsed: null,
+  npuTopsTotal: null,
+  ramUsed: null,
+  ramTotal: null,
+  diskUsed: null,
+  diskTotal: null,
+  tempCpu: null,
+  tempNPU: null,
   iotTotal: 0,
   iotOnline: 0,
   cameraChannels: 0,
@@ -49,14 +61,19 @@ async function refreshEdgeData() {
   dataLoading.value = true
 
   try {
-    const [overviewRes, alertsRes, camerasRes] = await Promise.allSettled([
+    const [overviewRes, metricsRes, alertsRes, camerasRes] = await Promise.allSettled([
       getDashboardOverview(),
+      getRealtimeMetrics(),
       getRecentAlerts(),
       getCameraList({ current: 1, size: 100, keyword: '' }),
     ])
 
     if (overviewRes.status === 'fulfilled') {
       nodeStats.value = toViewNodeStats(overviewRes.value?.data)
+    }
+
+    if (metricsRes.status === 'fulfilled') {
+      nodeStats.value = applyRealtimeMetrics(nodeStats.value, metricsRes.value?.data)
     }
 
     if (alertsRes.status === 'fulfilled') {

@@ -31,3 +31,16 @@ export function restoreDatabase() {
 export function factoryReset() {
   return request({ url: '/api/system/factory-reset', method: 'post' })
 }
+
+export function getSystemLogList(data) {
+  return request({ url: '/api/system/logs/list', method: 'post', data })
+}
+
+export function exportSystemLogs(data) {
+  return request({
+    url: '/api/system/logs/export',
+    method: 'post',
+    data,
+    responseType: 'blob',
+  })
+}

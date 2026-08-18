@@ -37,39 +37,60 @@
           <div>
             <div class="ms-stat-label">{{ gauge.title }}</div>
             <div class="ms-stat-value">{{ gauge.value }}</div>
-            <div class="ms-stat-sub" v-html="gauge.sub" />
+            <div v-if="gauge.sub" class="ms-stat-sub" v-html="gauge.sub" />
           </div>
         </div>
       </div>
 
       <!-- 统计卡片 -->
       <div class="ms-stat-grid">
-        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#22c55e' }">
-          <div class="ms-stat-icon ms-stat-icon--success">
-            <el-icon :size="18"><Coin /></el-icon>
+        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#f59e0b' }">
+          <div class="ms-stat-icon ms-stat-icon--warning">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" />
+            </svg>
           </div>
           <div>
-            <div class="ms-stat-label">IoT 数据通道在线</div>
-            <div class="ms-stat-value" style="color: #22c55e">{{ activeIoT }} / {{ totalIoT }}</div>
-            <div class="ms-stat-sub">在线率 {{ onlineRate }}%</div>
-          </div>
-        </div>
-        <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#0284c7' }">
-          <div class="ms-stat-icon ms-stat-icon--primary">
-            <el-icon :size="18"><VideoCamera /></el-icon>
-          </div>
-          <div>
-            <div class="ms-stat-label">AI 视觉接入通道</div>
-            <div class="ms-stat-value" style="color: #0284c7">{{ cameraCount }} 个</div>
-            <div class="ms-stat-sub">RTSP 取流就绪</div>
+            <div class="ms-stat-label">设备温度</div>
+            <div class="ms-stat-value" style="color: #f59e0b">{{ deviceTemperature }}</div>
           </div>
         </div>
         <div
-          class="ms-stat-card home-hover-stat-card"
+          class="ms-stat-card home-hover-stat-card home-stat-card--clickable"
+          role="button"
+          tabindex="0"
+          :style="{ '--gauge-color': '#0284c7' }"
+          @click="goTo('/terminal/video')"
+          @keydown="onNavCardKeydown('/terminal/video', $event)"
+        >
+          <div class="ms-stat-icon ms-stat-icon--primary">
+            <el-icon :size="18"><Monitor /></el-icon>
+          </div>
+          <div>
+            <div class="ms-stat-label">视频接入终端</div>
+            <div class="ms-stat-value" style="color: #0284c7">{{ cameraCount }} 个</div>
+          </div>
+        </div>
+        <div
+          class="ms-stat-card home-hover-stat-card home-stat-card--clickable"
+          role="button"
+          tabindex="0"
           :style="{
             borderColor: activeAlarms > 0 ? 'rgba(239,68,68,.35)' : undefined,
             '--gauge-color': '#ef4444',
           }"
+          @click="goTo('/alarm/video')"
+          @keydown="onNavCardKeydown('/alarm/video', $event)"
         >
           <div class="ms-stat-icon ms-stat-icon--danger">
             <el-icon :size="18"><Warning /></el-icon>
@@ -79,8 +100,8 @@
             <div class="ms-stat-value" :style="{ color: activeAlarms > 0 ? '#ef4444' : undefined }">
               {{ activeAlarms }} 条
             </div>
-            <div class="ms-stat-sub">安全隐患待核销</div>
           </div>
+          <span v-if="activeAlarms > 0" class="indicator-dot alert home-alarm-dot" />
         </div>
         <div class="ms-stat-card home-hover-stat-card" :style="{ '--gauge-color': '#8b5cf6' }">
           <div class="ms-stat-icon ms-stat-icon--purple">
@@ -88,8 +109,7 @@
           </div>
           <div>
             <div class="ms-stat-label">网关运行时长</div>
-            <div class="ms-stat-value" style="font-size: 14px; color: #8b5cf6">{{ safeUptime }}</div>
-            <div class="ms-stat-sub">无故障稳定运行</div>
+            <div class="ms-stat-value" style="font-size: 13px; color: #8b5cf6">{{ safeUptime }}</div>
           </div>
         </div>
       </div>
@@ -97,20 +117,44 @@
       <!-- 监控墙 + 趋势/告警 -->
       <div class="ms-two-col home-main">
         <div class="ms-panel home-monitor-panel">
-          <div
-            style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px"
-          >
-            <div style="display: flex; align-items: center; gap: 8px">
+          <div class="home-monitor-header">
+            <div class="home-monitor-title">
               <el-icon :size="14" style="color: #2563eb"><VideoCamera /></el-icon>
               <span class="ms-section-title" style="margin: 0">实时监测</span>
-              <el-tag v-if="selectedCam" size="small" type="primary" effect="plain">{{ selectedCam.name }}</el-tag>
             </div>
-            <el-tag v-if="selectedCam?.resolution" size="small" effect="plain" style="font-family: monospace">
-              {{ selectedCam.resolution }}
-            </el-tag>
+            <div class="home-monitor-controls">
+              <el-button
+                size="small"
+                class="home-split-toggle"
+                :aria-expanded="splitScreenOpen"
+                aria-controls="overview-split-screen-panel"
+                @click="splitScreenOpen = !splitScreenOpen"
+              >
+                {{ splitScreenOpen ? '收起分屏' : '分屏展示' }}
+              </el-button>
+              <span class="home-terminal-label">视频终端</span>
+              <el-select
+                v-model="selectedCamId"
+                size="small"
+                class="home-terminal-select"
+                placeholder="暂无视频终端"
+                :disabled="!cameraStreams.length"
+                aria-label="选择视频终端"
+              >
+                <el-option
+                  v-for="cam in cameraStreams"
+                  :key="cam.id"
+                  :label="cam.name"
+                  :value="cam.id"
+                />
+              </el-select>
+            </div>
           </div>
 
-          <div v-if="selectedCam" class="ms-video-preview home-video-preview">
+          <div v-if="!selectedCam" class="ms-video-preview home-video-preview home-video-empty">
+            <span>暂无视频终端</span>
+          </div>
+          <div v-else class="ms-video-preview home-video-preview">
             <img
               v-if="selectedCam.streamUrl"
               :src="selectedCam.streamUrl"
@@ -118,6 +162,22 @@
               referrerpolicy="no-referrer"
             />
             <RoiOverlay :roi="selectedCam.roi" />
+            <div class="home-detect-overlay">
+              <div
+                v-for="(obj, index) in selectedCam.detectedObjects || []"
+                :key="`${selectedCam.id}-${index}`"
+                class="home-detect-box"
+                :class="`home-detect-box--${obj.type || 'info'}`"
+                :style="{
+                  left: `${obj.x}%`,
+                  top: `${obj.y}%`,
+                  width: `${obj.w}%`,
+                  height: `${obj.h}%`,
+                }"
+              >
+                <span>{{ obj.label }}</span>
+              </div>
+            </div>
             <div
               style="
                 position: absolute;
@@ -179,45 +239,24 @@
             </div>
           </div>
 
-          <div class="home-cam-tabs">
-            <el-button
-              v-for="cam in cameraStreams"
-              :key="cam.id"
-              size="small"
-              :type="selectedCam?.id === cam.id ? 'primary' : 'default'"
-              @click="selectedCam = cam"
-            >
-              {{ cam.name }}
-            </el-button>
-          </div>
         </div>
 
         <div class="home-side-col">
-          <div class="ms-panel trend-panel">
-            <div class="ms-section-title">
-              <el-icon :size="13" style="color: #2563eb"><TrendCharts /></el-icon>
-              智算算力与 CPU 负载
-            </div>
-            <div ref="chartRef" class="trend-chart" />
-          </div>
-
           <div class="ms-panel home-alarm-panel">
             <div class="ms-section-title">
               <el-icon :size="13" style="color: #ef4444"><Warning /></el-icon>
-              AI 告警轮转
+              告警事件（{{ activeAlarms }} 条）
             </div>
             <div class="home-alarm-list">
               <div
                 v-for="alarm in alarms"
                 :key="alarm.id"
-                style="
-                  padding: 8px 11px;
-                  border: 1px solid #e2e8f0;
-                  border-radius: 7px;
-                  background: #f8fafc;
-                  margin-bottom: 7px;
-                "
+                class="home-alarm-row"
+                role="button"
+                tabindex="0"
                 :style="{ borderLeft: `3px solid ${alarmBorderColor(alarm.level)}` }"
+                @click="goToAlarm(alarm)"
+                @keydown="onAlarmRowKeydown(alarm, $event)"
               >
                 <div style="display: flex; justify-content: space-between; align-items: center">
                   <span
@@ -261,133 +300,94 @@
         </div>
       </div>
     </div>
+
+    <Teleport to="#cloud-platform-root">
+      <div
+        v-if="splitScreenOpen"
+        class="home-split-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="分屏展示"
+      >
+        <div class="home-split-modal">
+          <div class="home-split-modal-header">
+            <span>分屏展示</span>
+            <button
+              type="button"
+              class="home-split-modal-close"
+              aria-label="关闭分屏展示"
+              title="关闭分屏展示"
+              @click="splitScreenOpen = false"
+            >
+              <el-icon :size="16"><Close /></el-icon>
+            </button>
+          </div>
+          <div class="home-split-modal-body">
+            <SplitScreenPanel id="overview-split-screen-panel" compact />
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import * as echarts from 'echarts'
-import { Coin, VideoCamera, Warning, Clock, TrendCharts } from '@element-plus/icons-vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { Monitor, VideoCamera, Warning, Clock, Close } from '@element-plus/icons-vue'
 import RoiOverlay from '@/components/RoiOverlay.vue'
+import SplitScreenPanel from '@/views/edgeNode/terminal/SplitScreenPanel.vue'
 import { useEdgeNodeStore, useEdgePolling } from '@/composables/useEdgeNodeStore'
+
+const router = useRouter()
 
 useEdgePolling()
 
 const { nodeStats, cameraStreams, alarms } = useEdgeNodeStore()
 
-const selectedCam = ref(null)
+const selectedCamId = ref('')
+const splitScreenOpen = ref(false)
+const selectedCam = computed(
+  () => cameraStreams.value.find((cam) => cam.id === selectedCamId.value) ?? cameraStreams.value[0] ?? null,
+)
 const liveTime = ref(new Date().toLocaleTimeString())
-const chartRef = ref(null)
-let chartInstance = null
 let liveTimer = null
-
-function generateChartData(stats) {
-  return {
-    labels: ['当前'],
-    npu: [stats?.npuUsage ?? 0],
-    cpu: [stats?.cpuUsage ?? 0],
-  }
-}
-
-function renderChart() {
-  if (!chartRef.value) return
-  if (!chartInstance) {
-    chartInstance = echarts.init(chartRef.value)
-  }
-
-  const data = generateChartData(nodeStats.value)
-
-  chartInstance.setOption({
-    grid: { left: 36, right: 12, top: 16, bottom: 24 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#fff',
-      borderColor: '#e2e8f0',
-      borderRadius: 8,
-      textStyle: { fontSize: 11, color: '#334155' },
-    },
-    xAxis: {
-      type: 'category',
-      data: data.labels,
-      axisLine: { lineStyle: { color: '#cbd5e1' } },
-      axisLabel: { color: '#94a3b8', fontSize: 9 },
-      axisTick: { show: false },
-    },
-    yAxis: {
-      type: 'value',
-      axisLine: { show: false },
-      axisLabel: { color: '#94a3b8', fontSize: 9 },
-      splitLine: { lineStyle: { color: '#f1f5f9' } },
-    },
-    series: [
-      {
-        name: 'NPU负载(%)',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 4,
-        data: data.npu,
-        lineStyle: { color: '#8b5cf6', width: 2 },
-        itemStyle: { color: '#8b5cf6' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0.05, color: 'rgba(139, 92, 246, 0.15)' },
-            { offset: 0.95, color: 'rgba(139, 92, 246, 0)' },
-          ]),
-        },
-      },
-      {
-        name: 'CPU负载(%)',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 4,
-        data: data.cpu,
-        lineStyle: { color: '#0284c7', width: 2 },
-        itemStyle: { color: '#0284c7' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0.05, color: 'rgba(2, 132, 199, 0.15)' },
-            { offset: 0.95, color: 'rgba(2, 132, 199, 0)' },
-          ]),
-        },
-      },
-    ],
-  })
-}
-
-function handleResize() {
-  chartInstance?.resize()
-}
 
 watch(
   cameraStreams,
   (streams) => {
-    if (!selectedCam.value && streams?.length) selectedCam.value = streams[0]
-    if (selectedCam.value && !streams.find((c) => c.id === selectedCam.value?.id)) {
-      selectedCam.value = streams[0] ?? null
+    if (!streams?.length) {
+      selectedCamId.value = ''
+      return
+    }
+    if (!streams.find((cam) => cam.id === selectedCamId.value)) {
+      selectedCamId.value = streams[0].id
     }
   },
   { immediate: true },
 )
 
+function handleSplitOverlayKeydown(event) {
+  if (event.key === 'Escape' && splitScreenOpen.value) {
+    splitScreenOpen.value = false
+  }
+}
+
 onMounted(() => {
   liveTimer = setInterval(() => {
     liveTime.value = new Date().toLocaleTimeString()
   }, 1000)
-  renderChart()
-  nextTick(() => chartInstance?.resize())
-  window.addEventListener('resize', handleResize)
+  window.addEventListener('keydown', handleSplitOverlayKeydown)
 })
 
 onUnmounted(() => {
   if (liveTimer) clearInterval(liveTimer)
-  window.removeEventListener('resize', handleResize)
-  chartInstance?.dispose()
-  chartInstance = null
+  window.removeEventListener('keydown', handleSplitOverlayKeydown)
 })
 
-watch(nodeStats, renderChart, { deep: true })
+function hasNumber(value) {
+  return value != null && value !== '' && Number.isFinite(Number(value))
+}
 
 const resourceGauges = computed(() => {
   const stats = nodeStats.value ?? {}
@@ -397,44 +397,72 @@ const resourceGauges = computed(() => {
       title: 'CPU',
       percent: stats.cpuUsage ?? 0,
       value: `${stats.cpuUsage ?? 0}%`,
-      sub: '实时占用',
+      sub: hasNumber(stats.cpuCores) ? `核心数 <em>${stats.cpuCores} 核</em>` : '',
       color: '#2563eb',
     },
     {
       key: 'npu',
-      title: 'NPU 算力',
+      title: '综合算力',
       percent: stats.npuUsage ?? 0,
-      value: `${stats.npuUsage ?? 0}%`,
-      sub: '实时占用',
+      value: hasNumber(stats.npuTopsUsed) ? `${stats.npuTopsUsed}T` : `${stats.npuUsage ?? 0}%`,
+      sub: hasNumber(stats.npuTopsTotal) ? `总量 <em>${stats.npuTopsTotal} TOPS</em>` : '',
       color: '#8b5cf6',
     },
     {
       key: 'ram',
       title: '内存 RAM',
       percent: stats.ramUsage ?? 0,
-      value: `${stats.ramUsage ?? 0}%`,
-      sub: '实时占用',
+      value: hasNumber(stats.ramUsed) ? `${stats.ramUsed}G` : `${stats.ramUsage ?? 0}%`,
+      sub: hasNumber(stats.ramTotal) ? `共 <em>${stats.ramTotal} GB</em>` : '',
       color: '#f59e0b',
     },
     {
       key: 'disk',
       title: '磁盘存储',
       percent: stats.diskUsage ?? 0,
-      value: `${stats.diskUsage ?? 0}%`,
-      sub: '实时占用',
+      value: hasNumber(stats.diskUsed) ? `${stats.diskUsed}G` : `${stats.diskUsage ?? 0}%`,
+      sub: hasNumber(stats.diskTotal) ? `共 <em>${stats.diskTotal} GB</em>` : '',
       color: '#10b981',
     },
   ]
 })
 
-const totalIoT = computed(() => nodeStats.value?.iotTotal ?? 0)
-const activeIoT = computed(() => nodeStats.value?.iotOnline ?? 0)
-const onlineRate = computed(() =>
-  totalIoT.value > 0 ? ((activeIoT.value / totalIoT.value) * 100).toFixed(0) : 0,
+const deviceTemperature = computed(() => {
+  const temps = [nodeStats.value?.tempCpu, nodeStats.value?.tempNPU].filter(hasNumber)
+  if (!temps.length) return '-'
+  return `${Math.max(...temps.map(Number))}°C`
+})
+const cameraCount = computed(
+  () => cameraStreams.value.length || (nodeStats.value?.cameraChannels ?? 0),
 )
-const cameraCount = computed(() => nodeStats.value?.cameraChannels ?? 0)
 const activeAlarms = computed(() => nodeStats.value?.pendingAlarms ?? 0)
 const safeUptime = computed(() => nodeStats.value?.systemUptime ?? '-')
+
+function goTo(path) {
+  router.push(path)
+}
+
+function goToAlarm(alarm) {
+  if (!alarm?.id) {
+    router.push('/alarm/video')
+    return
+  }
+  router.push({ path: '/alarm/video', query: { id: String(alarm.id) } })
+}
+
+function onNavCardKeydown(path, event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    goTo(path)
+  }
+}
+
+function onAlarmRowKeydown(alarm, event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    goToAlarm(alarm)
+  }
+}
 
 function alarmBorderColor(level) {
   if (level === 'fatal') return '#ef4444'
@@ -471,13 +499,31 @@ function alarmBorderColor(level) {
 }
 
 .home-hover-stat-card {
-  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
   cursor: default;
 }
 
 .home-hover-stat-card:hover {
   border-color: var(--gauge-color);
   box-shadow: 0 2px 10px color-mix(in srgb, var(--gauge-color) 18%, transparent);
+  transform: translateY(-2px);
+}
+
+.home-stat-card--clickable {
+  cursor: pointer;
+}
+
+.home-alarm-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.home-gauge-grid .ms-stat-sub :deep(em) {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--gauge-color);
 }
 
 .home-main {
@@ -498,18 +544,111 @@ function alarmBorderColor(level) {
   min-height: 0;
 }
 
+.home-monitor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.home-monitor-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-monitor-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.home-split-toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.home-terminal-label {
+  font-size: 10px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.home-terminal-select {
+  width: 150px;
+}
+
+.home-terminal-select :deep(.el-select__wrapper) {
+  min-height: 28px;
+  font-size: 12px;
+}
+
+.home-video-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
 .home-video-preview {
   flex: 1;
   min-height: 0;
   aspect-ratio: unset;
 }
 
-.home-cam-tabs {
-  flex-shrink: 0;
-  display: flex;
-  gap: 8px;
-  flex-wrap: nowrap;
+.home-detect-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.home-detect-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #0284c7;
+}
+
+.home-detect-box span {
+  position: absolute;
+  left: -2px;
+  top: -18px;
+  max-width: calc(100% + 80px);
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+  background: #0284c7;
+}
+
+.home-detect-box--danger {
+  border-color: #ef4444;
+}
+
+.home-detect-box--danger span {
+  background: #ef4444;
+}
+
+.home-detect-box--success {
+  border-color: #10b981;
+}
+
+.home-detect-box--success span {
+  background: #10b981;
+}
+
+.home-detect-box--info {
+  border-color: #0284c7;
 }
 
 .home-side-col {
@@ -528,19 +667,6 @@ function alarmBorderColor(level) {
   padding: 12px;
 }
 
-.trend-panel {
-  flex: 0 0 38%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.trend-chart {
-  flex: 1;
-  min-height: 0;
-}
-
 .home-alarm-panel {
   flex: 1;
   min-height: 0;
@@ -555,10 +681,146 @@ function alarmBorderColor(level) {
   overflow-y: auto;
 }
 
+.home-alarm-row {
+  padding: 8px 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  margin-bottom: 7px;
+  cursor: pointer;
+}
+
+.home-alarm-row:hover {
+  border-color: rgba(2, 132, 199, 0.38);
+}
+
+.home-alarm-row:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+
+.home-split-overlay {
+  position: fixed;
+  top: var(--cp-header-h, 60px);
+  right: 0;
+  bottom: 0;
+  left: var(--app-sidebar-w, 208px);
+  z-index: 20;
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  background: rgba(2, 6, 23, 0.52);
+  backdrop-filter: blur(2px);
+}
+
+.home-split-modal {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #020617;
+  box-shadow: 0 18px 55px rgba(2, 6, 23, 0.5);
+}
+
+.home-split-modal-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid #1e293b;
+  background: #090d16;
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.home-split-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  background: #1e293b;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.home-split-modal-close:hover {
+  border-color: #64748b;
+  background: #334155;
+  color: #ffffff;
+}
+
+.home-split-modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.home-split-modal-body > .split-screen-dark {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 620px) {
+  .home-monitor-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .home-monitor-title {
+    flex: 1 1 100%;
+  }
+
+  .home-monitor-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    gap: 6px;
+  }
+
+  .home-split-toggle {
+    grid-column: 1 / -1;
+  }
+
+  .home-terminal-label {
+    align-self: center;
+  }
+
+  .home-terminal-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+
 </style>
 
 <style>
 .cp-page:has(.home-page) {
   overflow: hidden;
+}
+
+body:has(.cp-sidebar.is-collapsed) .home-split-overlay {
+  left: 56px;
 }
 </style>

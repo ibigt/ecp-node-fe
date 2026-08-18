@@ -79,6 +79,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
+const emit = defineEmits(['zoomChange'])
+
 const props = defineProps({
   src: {
     type: String,
@@ -105,6 +107,10 @@ const props = defineProps({
 const MIN_SCALE = 1
 const MAX_SCALE = 6
 const ZOOM_STEP = 1.12
+// 图片未加载或加载失败时按常见抓拍分辨率排版，避免 100×100 坐标系把标签撑满卡片。
+const DEFAULT_IMAGE_WIDTH = 1920
+const DEFAULT_IMAGE_HEIGHT = 1080
+const LABEL_FONT_RATIO = 52
 
 const imageEl = ref(null)
 const viewportEl = ref(null)
@@ -117,7 +123,10 @@ const panStart = { x: 0, y: 0, tx: 0, ty: 0 }
 const stageStyle = computed(() => ({
   transform: `translate(${translateX.value}px, ${translateY.value}px) scale(${scale.value})`,
 }))
-const imageSize = reactive({ width: 100, height: 100 })
+const imageSize = reactive({
+  width: DEFAULT_IMAGE_WIDTH,
+  height: DEFAULT_IMAGE_HEIGHT,
+})
 // 前 15 个检测结果使用不同颜色，超过 15 个后按索引取模循环。
 const BOX_COLORS = [
   '#ef4444', // 红
@@ -143,8 +152,8 @@ let measurementContext = null
 watch(
   () => props.src,
   () => {
-    imageSize.width = 100
-    imageSize.height = 100
+    imageSize.width = DEFAULT_IMAGE_WIDTH
+    imageSize.height = DEFAULT_IMAGE_HEIGHT
     resetZoom()
   },
 )
@@ -186,8 +195,8 @@ const laidOutBoxes = computed(() => {
 
 function handleImageLoad(event) {
   const image = event.currentTarget
-  imageSize.width = image.naturalWidth || 100
-  imageSize.height = image.naturalHeight || 100
+  imageSize.width = image.naturalWidth || DEFAULT_IMAGE_WIDTH
+  imageSize.height = image.naturalHeight || DEFAULT_IMAGE_HEIGHT
 }
 
 function resetZoom() {
@@ -195,6 +204,7 @@ function resetZoom() {
   translateX.value = 0
   translateY.value = 0
   panning.value = false
+  emit('zoomChange', 1)
 }
 
 function clampPan(nextScale = scale.value, nextX = translateX.value, nextY = translateY.value) {
@@ -219,6 +229,29 @@ function applyTransform(nextScale, nextX, nextY) {
   scale.value = clamped.scale
   translateX.value = clamped.x
   translateY.value = clamped.y
+  emit('zoomChange', clamped.scale)
+}
+
+function zoomFromCenter(factor) {
+  if (!props.zoomable) return
+  const viewport = viewportEl.value
+  if (!viewport) return
+  const centerX = viewport.clientWidth / 2
+  const centerY = viewport.clientHeight / 2
+  const oldScale = scale.value
+  const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, oldScale * factor))
+  if (nextScale === oldScale) return
+  const contentX = (centerX - translateX.value) / oldScale
+  const contentY = (centerY - translateY.value) / oldScale
+  applyTransform(nextScale, centerX - contentX * nextScale, centerY - contentY * nextScale)
+}
+
+function zoomIn() {
+  zoomFromCenter(ZOOM_STEP)
+}
+
+function zoomOut() {
+  zoomFromCenter(1 / ZOOM_STEP)
 }
 
 function handleWheel(event) {
@@ -376,7 +409,7 @@ function findLabelPosition(box, allBoxes, placedLabels) {
   const margin = Math.max(4, imageSize.width / 320)
   const gap = Math.max(3, imageSize.width / 480)
   const maxWidth = imageSize.width - margin * 2
-  let fontSize = Math.max(12, imageSize.width / 35)
+  let fontSize = Math.max(10, imageSize.width / LABEL_FONT_RATIO)
   let padding = fontSize * 0.28
   let textWidth = measureLabel(box.displayLabel, fontSize)
 
@@ -542,7 +575,7 @@ async function exportAnnotatedBlob() {
   })
 }
 
-defineExpose({ exportAnnotatedBlob })
+defineExpose({ exportAnnotatedBlob, resetZoom, zoomIn, zoomOut })
 </script>
 
 <style scoped>

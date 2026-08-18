@@ -161,6 +161,22 @@ export const initialCameraStreams = [
   {
     id: "cam-01",
     name: "生产车间主出入口",
+    accessProtocol: "onvif",
+    streamProtocol: "RTSP",
+    endpoint: "192.168.1.50",
+    port: 80,
+    cameraDeviceId: "dev-camera-01",
+    channelName: "生产车间主出入口主码流",
+    accessConfig: { username: "admin", password: "", channelName: "Profile_01" },
+    recordingSource: {
+      type: "nvr",
+      vendor: "hikvision",
+      nvrId: "nvr-hikvision-01",
+      name: "海康 NVR-01",
+      endpoint: "192.168.1.60",
+      port: 8000,
+      protocol: "SDK"
+    },
     rtspUrl: "rtsp://192.168.1.50/live/h264_stream01",
     status: "active",
     fps: 25,
@@ -180,6 +196,22 @@ export const initialCameraStreams = [
   {
     id: "cam-02",
     name: "锅炉与炼油储罐区",
+    accessProtocol: "onvif",
+    streamProtocol: "RTSP",
+    endpoint: "192.168.1.51",
+    port: 80,
+    cameraDeviceId: "dev-camera-02",
+    channelName: "储罐区消防警戒通道",
+    accessConfig: { username: "admin", password: "", channelName: "Profile_01" },
+    recordingSource: {
+      type: "nvr",
+      vendor: "dahua",
+      nvrId: "nvr-dahua-01",
+      name: "大华 NVR-01",
+      endpoint: "192.168.1.61",
+      port: 37777,
+      protocol: "SDK"
+    },
     rtspUrl: "rtsp://192.168.1.51/live/h264_stream02",
     status: "active",
     fps: 24,
@@ -196,6 +228,13 @@ export const initialCameraStreams = [
   {
     id: "cam-03",
     name: "仓库装卸泊位",
+    accessProtocol: "onvif",
+    streamProtocol: "RTSP",
+    endpoint: "192.168.1.52",
+    port: 80,
+    cameraDeviceId: "dev-camera-03",
+    channelName: "装卸泊位全景摄像头",
+    accessConfig: { username: "admin", password: "", channelName: "Profile_01" },
     rtspUrl: "rtsp://192.168.1.52/live/h264_stream03",
     status: "active",
     fps: 25,
@@ -231,17 +270,374 @@ export const initialAudioList = [
   { id: "au-03", name: "离线高空作业警戒.mp3", duration: "10s", size: "185 KB", uploader: "admin" }
 ];
 
-// System kernel and process logs scroll mock
+export const initialAiModels = [
+  { id: "m-01", name: "YOLOv8s_Helmet_RK3588.rknn", type: "人员安全帽防具检测", version: "v1.4", size: "22.4 MB", active: true },
+  { id: "m-02", name: "YOLOv8s_FireSmoke_RK3588.rknn", type: "红外火焰烟雾识别", version: "v2.0", size: "22.5 MB", active: true },
+  { id: "m-03", name: "Qwen3-VL-3B-RKNN.rknn", type: "视觉多模态大模型", version: "v3.2", size: "1.85 GB", active: true },
+];
+
+// Algorithms available for edge inference binding. The IDs intentionally match
+// the algorithm IDs exposed by initialCameraStreams so the binding page can
+// distinguish model capability from an active camera assignment.
+export const algorithmCatalog = [
+  {
+    id: "helmet_vest",
+    name: "安全帽与工作服检测",
+    type: "人员安全防护",
+    model: "YOLOv8s_Helmet_RK3588.rknn",
+    riskLevel: "warning"
+  },
+  {
+    id: "face_recognition",
+    name: "人脸识别",
+    type: "人员身份识别",
+    model: "YOLOv8s_Helmet_RK3588.rknn",
+    riskLevel: "warning"
+  },
+  {
+    id: "fire_smoke",
+    name: "明火与烟雾识别",
+    type: "消防安全识别",
+    model: "YOLOv8s_FireSmoke_RK3588.rknn",
+    riskLevel: "fatal"
+  },
+  {
+    id: "license_plate",
+    name: "车牌识别",
+    type: "车辆识别",
+    model: "YOLOv8s_Helmet_RK3588.rknn",
+    riskLevel: "warning"
+  },
+  {
+    id: "fall_detection",
+    name: "人员跌倒检测",
+    type: "人员行为识别",
+    model: "YOLOv8s_Helmet_RK3588.rknn",
+    riskLevel: "critical"
+  },
+  {
+    id: "loitering",
+    name: "人员滞留检测",
+    type: "人员行为识别",
+    model: "YOLOv8s_Helmet_RK3588.rknn",
+    riskLevel: "warning"
+  }
+];
+
+export const initialAudioColumnDevices = [
+  {
+    id: "speaker-01",
+    name: "生产车间主出入口音柱",
+    zone: "生产车间主出入口",
+    status: "online",
+    protocol: "网络音柱"
+  },
+  {
+    id: "speaker-02",
+    name: "锅炉与炼油储罐区音柱",
+    zone: "锅炉与炼油储罐区",
+    status: "online",
+    protocol: "网络音柱"
+  },
+  {
+    id: "speaker-03",
+    name: "仓库装卸泊位音柱",
+    zone: "仓库装卸泊位",
+    status: "offline",
+    protocol: "网络音柱"
+  }
+];
+
+export const initialSoundLightAlarmDevices = [
+  {
+    id: "sound-light-01",
+    name: "生产车间主出入口声光报警器",
+    zone: "生产车间主出入口",
+    status: "online",
+    protocol: "声光报警器",
+    builtInAudio: "设备内置高分贝警笛音"
+  },
+  {
+    id: "sound-light-02",
+    name: "锅炉与炼油储罐区声光报警器",
+    zone: "锅炉与炼油储罐区",
+    status: "online",
+    protocol: "声光报警器",
+    builtInAudio: "设备内置消防警报音"
+  },
+  {
+    id: "sound-light-03",
+    name: "仓库装卸泊位声光报警器",
+    zone: "仓库装卸泊位",
+    status: "offline",
+    protocol: "声光报警器",
+    builtInAudio: "设备内置高分贝警笛音"
+  }
+];
+
+export const initialAlgorithmBindings = [
+  {
+    id: "binding-01",
+    name: "主出入口人员安全防护",
+    enabled: true,
+    algorithmIds: ["helmet_vest", "face_recognition"],
+    cameraIds: ["cam-01"],
+    timing: {
+      confirmDurationSeconds: 3,
+      repeatMode: "once",
+      repeatIntervalValue: 1,
+      repeatIntervalUnit: "hour",
+      clearDurationSeconds: 15,
+      confidence: 75,
+      criticalBypassCooldown: true,
+      criticalMinRepeatSeconds: 60
+    },
+    alarmOutputs: {
+      audioColumn: { enabled: true, deviceId: "speaker-01", audioId: "au-01" },
+      soundLight: { enabled: false, deviceId: "" }
+    }
+  },
+  {
+    id: "binding-02",
+    name: "炼油区明火高危联动",
+    enabled: true,
+    algorithmIds: ["fire_smoke"],
+    cameraIds: ["cam-02"],
+    timing: {
+      confirmDurationSeconds: 2,
+      repeatMode: "periodic",
+      repeatIntervalValue: 1,
+      repeatIntervalUnit: "hour",
+      clearDurationSeconds: 20,
+      confidence: 65,
+      criticalBypassCooldown: true,
+      criticalMinRepeatSeconds: 60
+    },
+    alarmOutputs: {
+      audioColumn: { enabled: true, deviceId: "speaker-02", audioId: "au-02" },
+      soundLight: { enabled: true, deviceId: "sound-light-02" }
+    }
+  },
+  {
+    id: "binding-03",
+    name: "仓库装卸作业安全防护",
+    enabled: false,
+    algorithmIds: ["fall_detection"],
+    cameraIds: ["cam-03"],
+    timing: {
+      confirmDurationSeconds: 3,
+      repeatMode: "once",
+      repeatIntervalValue: 1,
+      repeatIntervalUnit: "hour",
+      clearDurationSeconds: 15,
+      confidence: 80,
+      criticalBypassCooldown: true,
+      criticalMinRepeatSeconds: 60
+    },
+    alarmOutputs: {
+      audioColumn: { enabled: true, deviceId: "speaker-03", audioId: "au-03" },
+      soundLight: { enabled: false, deviceId: "" }
+    }
+  }
+];
+
+export const initialIoTDevices = [
+  { id: "dev-01", name: "机房环境传感器01", status: 1 },
+  { id: "dev-02", name: "2号锅炉压力变送器", status: 1 },
+  { id: "dev-03", name: "主板接口GPIO网关", status: 1 },
+  { id: "dev-04", name: "西门子S7-1200PLC", status: 2 },
+  {
+    id: "dev-camera-01",
+    cameraId: "cam-01",
+    name: "生产车间主出入口摄像头",
+    protocol: "Onvif",
+    camera_access_protocol: "onvif",
+    streamProtocol: "RTSP",
+    driver_protocol: 1,
+    address: "192.168.1.50:80",
+    status: 1,
+    channel_config: { address: "192.168.1.50", port: 80 },
+    protocol_config: { ip: "192.168.1.50", port: 80, manufacturer: "海康威视", status: "ON" },
+    metrics: [
+      {
+        id: "cam-ch-01",
+        cameraId: "cam-01",
+        identifier: "RTSP-Channel01",
+        describe: "生产车间主出入口主码流",
+        protocol_config: { ip: "192.168.1.50", port: 554, stream_protocol: "RTSP" }
+      }
+    ]
+  },
+  {
+    id: "dev-camera-02",
+    cameraId: "cam-02",
+    name: "锅炉与炼油储罐区摄像头",
+    protocol: "Onvif",
+    camera_access_protocol: "onvif",
+    streamProtocol: "RTSP",
+    driver_protocol: 1,
+    address: "192.168.1.51:80",
+    status: 1,
+    channel_config: { address: "192.168.1.51", port: 80 },
+    protocol_config: { ip: "192.168.1.51", port: 80, manufacturer: "大华", status: "ON" },
+    metrics: [
+      {
+        id: "cam-ch-02",
+        cameraId: "cam-02",
+        identifier: "RTSP-Channel02",
+        describe: "储罐区消防警戒通道",
+        protocol_config: { ip: "192.168.1.51", port: 554, stream_protocol: "RTSP" }
+      }
+    ]
+  },
+  {
+    id: "dev-camera-03",
+    cameraId: "cam-03",
+    name: "仓库装卸泊位摄像头",
+    protocol: "Onvif",
+    camera_access_protocol: "onvif",
+    streamProtocol: "RTSP",
+    driver_protocol: 1,
+    address: "192.168.1.52:80",
+    status: 1,
+    channel_config: { address: "192.168.1.52", port: 80 },
+    protocol_config: { ip: "192.168.1.52", port: 80, manufacturer: "宇视", status: "ON" },
+    metrics: [
+      {
+        id: "cam-ch-03",
+        cameraId: "cam-03",
+        identifier: "RTSP-Channel03",
+        describe: "装卸泊位全景摄像头",
+        protocol_config: { ip: "192.168.1.52", port: 554, stream_protocol: "RTSP" }
+      }
+    ]
+  }
+];
+
+// Unified runtime log mock. Categories are explicit so the system log page can filter locally.
 export const initialSystemLogs = [
-  "2026-06-02 21:00:01 [info] 边缘智算平台 core client daemon v1.4.2 started successfully",
-  "2026-06-02 21:00:02 [info] Rockchip NPU driver loaded. 3 NPU cores active.",
-  "2026-06-02 21:00:03 [success] Modbus Serial poll COM1 (/dev/ttyS1) bound at 9600 bps",
-  "2026-06-02 21:00:05 [info] Loading deep learning algorithms module...",
-  "2026-06-02 21:00:07 [success] YOLOv8s helmet_vest rknn weights loaded on core 0 in 1.4s",
-  "2026-06-02 21:00:08 [success] YOLOv8s fire_smoke rknn weights loaded on core 1 in 1.1s",
-  "2026-06-02 21:00:10 [info] GB28181 stream proxy service bound on UDP :5060",
-  "2026-06-02 21:00:12 [success] Data forwarding uplink connected to mqtt.platform-service.com:1883",
-  "2026-06-02 21:01:24 [warning] DHCP lease pool: IP 192.168.1.130 leased to Siemens_S7_PLC"
+  {
+    id: "sys-log-001",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "info",
+    time: "2026-06-02 21:00:01",
+    message: "边缘智算平台 core client daemon v1.4.2 started successfully"
+  },
+  {
+    id: "sys-log-002",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "info",
+    time: "2026-06-02 21:00:02",
+    message: "Rockchip NPU driver loaded. 3 NPU cores active."
+  },
+  {
+    id: "sys-log-003",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "success",
+    time: "2026-06-02 21:00:03",
+    message: "Modbus Serial poll COM1 (/dev/ttyS1) bound at 9600 bps"
+  },
+  {
+    id: "sys-log-004",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "info",
+    time: "2026-06-02 21:00:05",
+    message: "Loading deep learning algorithms module..."
+  },
+  {
+    id: "sys-log-005",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "success",
+    time: "2026-06-02 21:00:07",
+    message: "YOLOv8s helmet_vest rknn weights loaded on core 0 in 1.4s"
+  },
+  {
+    id: "sys-log-006",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "success",
+    time: "2026-06-02 21:00:08",
+    message: "YOLOv8s fire_smoke rknn weights loaded on core 1 in 1.1s"
+  },
+  {
+    id: "sys-log-007",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "info",
+    time: "2026-06-02 21:00:10",
+    message: "GB28181 stream proxy service bound on UDP :5060"
+  },
+  {
+    id: "sys-log-008",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "success",
+    time: "2026-06-02 21:00:12",
+    message: "Data forwarding uplink connected to mqtt.platform-service.com:1883"
+  },
+  {
+    id: "sys-log-009",
+    category: "system",
+    categoryLabel: "系统日志",
+    level: "warning",
+    time: "2026-06-02 21:01:24",
+    message: "DHCP lease pool: IP 192.168.1.130 leased to Siemens_S7_PLC"
+  },
+  {
+    id: "alarm-log-001",
+    category: "alarm",
+    categoryLabel: "告警日志",
+    source: "ai_visual",
+    level: "warning",
+    time: "2026-06-02 21:02:16",
+    message: "视频终端“生产车间主出入口”检测到未戴安全帽事件，已生成视频告警"
+  },
+  {
+    id: "alarm-log-002",
+    category: "system",
+    categoryLabel: "系统日志",
+    source: "system",
+    level: "error",
+    time: "2026-06-02 21:03:42",
+    message: "音柱设备“车间一号音柱”当前离线，告警联动降级为仅记录"
+  },
+  {
+    id: "operation-log-001",
+    category: "operation",
+    categoryLabel: "操作日志",
+    level: "success",
+    time: "2026-06-02 21:04:05",
+    message: "管理员保存了算法绑定方案“生产车间安全巡检”"
+  },
+  {
+    id: "operation-log-002",
+    category: "operation",
+    categoryLabel: "操作日志",
+    level: "info",
+    time: "2026-06-02 21:05:18",
+    message: "管理员打开了视频终端“锅炉与炼油储罐区”的详情信息"
+  },
+  {
+    id: "login-log-001",
+    category: "login",
+    categoryLabel: "登录日志",
+    level: "success",
+    time: "2026-06-02 20:58:32",
+    message: "用户 admin 登录成功，来源地址 192.168.1.20"
+  },
+  {
+    id: "login-log-002",
+    category: "login",
+    categoryLabel: "登录日志",
+    level: "warning",
+    time: "2026-06-02 20:55:47",
+    message: "用户 operator_01 登录失败，密码校验未通过"
+  }
 ];
 
 // Initial Alarm incident database (Mock history) — 字段对齐 /api/alarms/list
@@ -521,66 +917,82 @@ export const initialRealTimeRecords = [
   { id: "rt-al-03", source_id: "dev-01", identifier: "30001 (温度过高告警)", value: "30.8 °C (> 30°C)", time: "2026-06-02 09:12:00", alarm_status: 1 }
 ];
 
-// Initial Video Recording Files List (CCTV Records)
-export const initialVideoRecords = [
+// NVR playback segments. The URLs are browser-playable mock streams used by
+// the front-end adapter; real Hikvision/Dahua SDK playback is not called here.
+export const initialNvrRecordings = [
   {
-    id: "vid-01",
-    source_id: "cam-01",
-    source_name: "生产车间主出入口",
-    describe: "01号摄像头通道",
-    file_name: "REC_entrance_20260602_190000.mp4",
-    video_record_type: 1, // 全天录制
-    file_size: 157286400, // 150 MB
-    time_len: 3600.0, // 3600s
-    analyse_status: 2, // 已分析
-    file_path: "https://assets.mixkit.co/videos/preview/mixkit-mechanical-arm-in-industrial-manufacture-40915-large.mp4" // Standard public test video
+    id: "nvr-record-001",
+    nvrId: "nvr-hikvision-01",
+    cameraId: "cam-01",
+    channelId: "cam-ch-01",
+    recordType: "continuous",
+    startTime: "2026-06-02 19:00:00",
+    endTime: "2026-06-02 20:00:00",
+    durationSeconds: 3600,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-mechanical-arm-in-industrial-manufacture-40915-large.mp4",
+    status: "ready"
   },
   {
-    id: "vid-02",
-    source_id: "cam-01",
-    source_name: "生产车间主出入口",
-    describe: "01号摄像头通道",
-    file_name: "ALARM_entrance_unhelmet_192845.mp4",
-    video_record_type: 2, // 报警录制
-    file_size: 15728640, // 15 MB
-    time_len: 30.0, // 30s
-    analyse_status: 2, // 已分析
-    file_path: "https://assets.mixkit.co/videos/preview/mixkit-work-in-a-semiconductor-manufacturing-facility-40925-large.mp4"
+    id: "nvr-record-002",
+    nvrId: "nvr-hikvision-01",
+    cameraId: "cam-01",
+    channelId: "cam-ch-01",
+    recordType: "alarm",
+    startTime: "2026-06-02 20:10:00",
+    endTime: "2026-06-02 20:10:30",
+    durationSeconds: 30,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-work-in-a-semiconductor-manufacturing-facility-40925-large.mp4",
+    status: "ready"
   },
   {
-    id: "vid-03",
-    source_id: "cam-02",
-    source_name: "锅炉与炼油储罐区",
-    describe: "02号摄像头通道",
-    file_name: "REC_refinery_20260602_180000.mp4",
-    video_record_type: 1,
-    file_size: 167772160, // 160 MB
-    time_len: 3600.0,
-    analyse_status: 1, // 未分析
-    file_path: "https://assets.mixkit.co/videos/preview/mixkit-highly-automated-robotic-arm-in-action-40916-large.mp4"
+    id: "nvr-record-003",
+    nvrId: "nvr-hikvision-01",
+    cameraId: "cam-01",
+    channelId: "cam-ch-01",
+    recordType: "manual",
+    startTime: "2026-06-02 20:30:00",
+    endTime: "2026-06-02 20:45:00",
+    durationSeconds: 900,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-mechanical-arm-in-industrial-manufacture-40915-large.mp4",
+    status: "ready"
   },
   {
-    id: "vid-04",
-    source_id: "cam-02",
-    source_name: "锅炉与炼油储罐区",
-    describe: "02号摄像头通道",
-    file_name: "ALARM_refinery_fire_181502.mp4",
-    video_record_type: 2,
-    file_size: 20971520, // 20 MB
-    time_len: 45.0,
-    analyse_status: 2, // 已分析
-    file_path: "https://assets.mixkit.co/videos/preview/mixkit-highly-automated-robotic-arm-in-action-40916-large.mp4"
+    id: "nvr-record-004",
+    nvrId: "nvr-dahua-01",
+    cameraId: "cam-02",
+    channelId: "cam-ch-02",
+    recordType: "continuous",
+    startTime: "2026-06-02 18:00:00",
+    endTime: "2026-06-02 19:00:00",
+    durationSeconds: 3600,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-highly-automated-robotic-arm-in-action-40916-large.mp4",
+    status: "ready"
   },
   {
-    id: "vid-05",
-    source_id: "cam-03",
-    source_name: "仓库装卸泊位",
-    describe: "03号摄像头通道",
-    file_name: "REC_warehouse_20260602_150000.mp4",
-    video_record_type: 1,
-    file_size: 146800640,
-    time_len: 3600.0,
-    analyse_status: 1, // 未分析
-    file_path: "https://assets.mixkit.co/videos/preview/mixkit-man-working-in-factory-warehouse-40947-large.mp4"
+    id: "nvr-record-005",
+    nvrId: "nvr-dahua-01",
+    cameraId: "cam-02",
+    channelId: "cam-ch-02",
+    recordType: "alarm",
+    startTime: "2026-06-02 18:15:00",
+    endTime: "2026-06-02 18:15:45",
+    durationSeconds: 45,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-highly-automated-robotic-arm-in-action-40916-large.mp4",
+    status: "ready"
+  },
+  {
+    id: "nvr-record-006",
+    nvrId: "nvr-dahua-01",
+    cameraId: "cam-02",
+    channelId: "cam-ch-02",
+    recordType: "manual",
+    startTime: "2026-06-02 19:20:00",
+    endTime: "2026-06-02 19:32:00",
+    durationSeconds: 720,
+    playbackUrl: "https://assets.mixkit.co/videos/preview/mixkit-highly-automated-robotic-arm-in-action-40916-large.mp4",
+    status: "ready"
   }
-];
+]
+
+// Compatibility export for any legacy import. The video records page uses NVR segments.
+export const initialVideoRecords = initialNvrRecordings

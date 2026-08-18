@@ -281,7 +281,7 @@ async function handleDeleteUser(row) {
 async function handleToggleStatus(row, enabled) {
   togglingId.value = row.id
   try {
-    await toggleUserStatus(row.id)
+    await toggleUserStatus(row.id, enabled)
     row.status = enabled ? 'active' : 'disabled'
     ElMessage.success(enabled ? '账户已启用' : '账户已禁用')
     await fetchUsers()
