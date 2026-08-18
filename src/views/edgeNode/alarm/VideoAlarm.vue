@@ -277,7 +277,7 @@ const confirming = ref(false)
 const downloading = ref(false)
 const batchConfirming = ref(false)
 const selectedIds = ref([])
-const pagination = ref({ current: 1, size: 15, total: 0, pages: 0 })
+const pagination = ref({ current: 1, size: 12, total: 0, pages: 0 })
 
 function formatTime(time) {
   if (!time) return '--'
@@ -412,7 +412,7 @@ async function handleOpenDetail(item) {
 
 <style scoped lang="scss">
 .ms-card-grid.alarm-card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(320px, calc((100% - 48px) / 4)), 1fr));
 }
 
 .search-bar .search-wrap {
