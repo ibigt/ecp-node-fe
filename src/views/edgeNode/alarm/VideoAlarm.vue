@@ -14,7 +14,7 @@
             popper-class="ms-topbar-select-dropdown"
             @change="handleSourceChange"
           >
-            <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
+            <el-option v-for="dev in effectiveDeviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
           </el-select>
         </div>
         <div class="filter-select-wrap">
@@ -22,13 +22,12 @@
           <el-select
             v-model="selectedAlgorithm"
             class="filter-select-el filter-algorithm-el"
-            :placeholder="selectedSource ? '请选择生效算法' : '请先选择摄像头'"
-            :disabled="!selectedSource"
+            placeholder="请选择生效算法"
             clearable
             filterable
-            no-data-text="该摄像头暂无生效算法"
+            :no-data-text="selectedSource ? '该数据来源暂无生效算法' : '暂无生效算法'"
             popper-class="ms-topbar-select-dropdown"
-            @change="handleFilterChange"
+            @change="handleAlgorithmChange"
           >
             <el-option
               v-for="algorithm in effectiveAlgorithmList"
@@ -49,21 +48,6 @@
             value-format="YYYY-MM-DD HH:mm:ss"
             class="filter-time-el"
           />
-        </div>
-        <div class="filter-select-wrap">
-          <span class="filter-label">置信度筛选</span>
-          <el-input-number
-            v-model="minConfidence"
-            class="filter-confidence-el"
-            :min="0"
-            :max="100"
-            :precision="0"
-            :controls="false"
-            :value-on-clear="null"
-            placeholder="请输入"
-            @change="handleFilterChange"
-          />
-          <span class="filter-suffix">%</span>
         </div>
         <div class="filter-select-wrap">
           <span class="filter-label">核销状态</span>
@@ -155,8 +139,6 @@
                 <AlarmSnapshot
                   :src="getImageUrl(item)"
                   alt="抓拍画面"
-                  :boxes="item.detectionBoxes"
-                  :min-confidence="minConfidence"
                 />
               </div>
               <div v-else class="alarm-card-preview alarm-no-image">暂无抓拍图</div>
@@ -298,8 +280,6 @@
                 ref="snapshotRef"
                 :src="getImageUrl(selectedForm)"
                 alt="告警抓拍"
-                :boxes="selectedForm.detectionBoxes"
-                :min-confidence="minConfidence"
               />
               <div v-else class="alarm-no-image">暂无抓拍图</div>
               <span v-if="getImageUrl(selectedForm)" class="alarm-image-zoom-hint">
@@ -469,8 +449,6 @@
             class="alarm-lightbox-snapshot"
             :src="getImageUrl(selectedForm)"
             alt="放大查看"
-            :boxes="selectedForm.detectionBoxes"
-            :min-confidence="minConfidence"
             zoomable
             @zoom-change="imageZoom = $event"
             @pointerdown="lightboxPanning = true"
@@ -585,7 +563,6 @@ const viewMode = ref('card')
 const selectedSource = ref('')
 const selectedAlgorithm = ref('')
 const dateRange = ref(null)
-const minConfidence = ref(null)
 const confirmedStatus = ref('all')
 const dialogVisible = ref(false)
 const selectedForm = ref(null)
@@ -605,8 +582,22 @@ const processingNoteDraft = ref('')
 const pagination = ref({ current: 1, size: 12, total: 0, pages: 0 })
 const startIndex = computed(() => (pagination.value.current - 1) * pagination.value.size)
 const detailAnalysisRows = computed(() => getAnalysisRows(selectedForm.value))
+const effectiveDeviceList = computed(() => {
+  if (!selectedAlgorithm.value) return deviceList.value
+  const cameraIds = new Set(
+    activeBindings.value
+      .filter(
+        (binding) => binding.enabled && binding.algorithmIds.includes(selectedAlgorithm.value),
+      )
+      .flatMap((binding) => binding.cameraIds),
+  )
+  return deviceList.value.filter(
+    (dev) => dev.id === MANUAL_SOURCE_VALUE || cameraIds.has(dev.id),
+  )
+})
+
 const effectiveAlgorithmList = computed(() => {
-  if (!selectedSource.value) return []
+  if (!selectedSource.value) return algorithmList.value
   if (selectedSource.value === MANUAL_SOURCE_VALUE) return algorithmList.value
   const algorithmIds = new Set(
     activeBindings.value
@@ -754,7 +745,22 @@ async function loadActiveBindings() {
 }
 
 function handleSourceChange() {
-  selectedAlgorithm.value = ''
+  if (selectedAlgorithm.value) {
+    const validIds = new Set(effectiveAlgorithmList.value.map((item) => item.id))
+    if (!validIds.has(selectedAlgorithm.value)) {
+      selectedAlgorithm.value = ''
+    }
+  }
+  handleFilterChange()
+}
+
+function handleAlgorithmChange() {
+  if (selectedSource.value && selectedSource.value !== MANUAL_SOURCE_VALUE) {
+    const validIds = new Set(effectiveDeviceList.value.map((item) => item.id))
+    if (!validIds.has(selectedSource.value)) {
+      selectedSource.value = ''
+    }
+  }
   handleFilterChange()
 }
 
@@ -777,7 +783,6 @@ async function fetchAlarms() {
       algorithm: selectedAlgorithm.value || '',
       startTime: dateRange.value?.[0] ?? '',
       endTime: dateRange.value?.[1] ?? '',
-      minConfidence: minConfidence.value,
     }
     if (confirmedStatus.value === 'confirmed') {
       params.confirmed = 1
@@ -1013,20 +1018,6 @@ async function handleOpenDetail(item) {
 .filter-confirmed-el {
   width: 108px;
   min-width: 108px;
-}
-
-.filter-confidence-el {
-  width: 76px;
-}
-
-.filter-confidence-el :deep(.el-input__wrapper) {
-  min-height: 32px;
-}
-
-.filter-suffix {
-  font-size: 14px;
-  color: #1a2233;
-  white-space: nowrap;
 }
 
 .filter-select-el :deep(.el-select__wrapper) {
