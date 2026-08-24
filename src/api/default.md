@@ -597,7 +597,7 @@
 ## 新建视频终端
 
 
-**接口地址**:`/api/cameras`
+**接口地址**:`/api/cameras/save`
 
 
 **请求方式**:`POST`

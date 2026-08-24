@@ -9,7 +9,7 @@ export function getCameraDetail(id) {
 }
 
 export function createCamera(data) {
-  return request({ url: '/api/cameras', method: 'post', data })
+  return request({ url: '/api/cameras/save', method: 'post', data })
 }
 
 export function updateCamera(data) {
