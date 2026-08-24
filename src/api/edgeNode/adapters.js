@@ -494,6 +494,8 @@ export function toViewCameraDetail(raw, previous) {
     ...view,
     fps: detail.fps ?? view.fps,
     remark: detail.remark ?? '',
+    towerDeviceCode: detail.towerDeviceCode ?? view._raw?.towerDeviceCode ?? '',
+    towerChannelCode: detail.towerChannelCode ?? view._raw?.towerChannelCode ?? '',
     passwordConfigured: detail.passwordConfigured,
     streamType: detail.streamType || view.streamType,
     channels: Array.isArray(detail.channels) ? detail.channels : view.channels,

@@ -524,6 +524,8 @@ const detailChannelRows = computed(() => {
     { label: '通道编号', value: channel?.channelNumber || camera.channelNo || camera.accessConfig?.channelNo || '--' },
     { label: '通道状态', value: channel?.channelStatus || (normalizeVideoStatus(camera.status) === 'online' ? '已登记' : '待验证') },
     { label: '码流类型', value: streamMode },
+    { label: '铁塔设备编码', value: camera.towerDeviceCode || '--' },
+    { label: '铁塔通道编码', value: camera.towerChannelCode || '--' },
   ]
 })
 
