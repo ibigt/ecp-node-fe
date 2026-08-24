@@ -129,6 +129,18 @@ export const parseRtspEndpoint = (rtspUrl = '') => {
   }
 }
 
+export const isValidIpv4 = (value = '') => {
+  const ip = value.trim()
+  if (!ip) return false
+  const parts = ip.split('.')
+  if (parts.length !== 4) return false
+  return parts.every((part) => {
+    if (!/^\d+$/.test(part)) return false
+    const num = Number(part)
+    return num >= 0 && num <= 255
+  })
+}
+
 export const createProtocolDefaults = (protocol) => {
   switch (protocol) {
     case 'onvif':
@@ -143,7 +155,7 @@ export const createProtocolDefaults = (protocol) => {
       return { deviceSerial: '', sdkServer: '', channelNo: '', token: '' }
     case 'rtsp':
     default:
-      return { rtspUrl: '', port: 554, username: '', password: '' }
+      return { ip: '', port: 554, username: '', password: '' }
   }
 }
 
@@ -151,7 +163,7 @@ export const getProtocolStream = (protocol) =>
   VIDEO_ACCESS_PROTOCOLS.find((item) => item.value === protocol)?.streamProtocol || 'RTSP'
 
 export const getProtocolPlaceholder = (protocol) => {
-  if (protocol === 'rtsp') return 'rtsp://192.168.1.60/live/stream01'
+  if (protocol === 'rtsp') return '192.168.1.60'
   if (protocol === 'dji_sdk') return 'https://edge-gateway.local:9443'
   return '192.168.1.60 或设备域名'
 }
@@ -275,19 +287,19 @@ export const toApiCameraCreatePayload = (form) => {
       }
     case 'rtsp':
     default: {
-      const parsed = parseRtspEndpoint(config.rtspUrl)
-      const rtspUrl = config.rtspUrl?.trim() || ''
+      const ip = config.ip?.trim() || ''
+      const port = Number(config.port || 554)
       return {
         name,
         accessProtocol,
         cameraBrand: 'GENERIC',
-        ip: parsed.endpoint,
-        port: Number(config.port || parsed.port || 554),
+        ip,
+        port,
         username: config.username || '',
         password: config.password || '',
         streamType: 'main',
-        streamUrl: rtspUrl,
-        rtspUrl,
+        streamUrl: '',
+        rtspUrl: '',
         resolution: '1920x1080',
         remark,
         towerDeviceCode,

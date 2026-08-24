@@ -150,8 +150,8 @@
 
           <el-row v-if="form.accessProtocol === 'rtsp'" :gutter="12">
             <el-col :span="12">
-              <el-form-item label="RTSP 流地址" required>
-                <el-input v-model="form.config.rtspUrl" :placeholder="getProtocolPlaceholder('rtsp')" />
+              <el-form-item label="IP地址" required>
+                <el-input v-model="form.config.ip" :placeholder="getProtocolPlaceholder('rtsp')" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -160,13 +160,13 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="用户名">
-                <el-input v-model="form.config.username" placeholder="可选" />
+              <el-form-item label="用户名" required>
+                <el-input v-model="form.config.username" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="密码">
-                <el-input v-model="form.config.password" type="password" show-password placeholder="可选" />
+              <el-form-item label="密码" required>
+                <el-input v-model="form.config.password" type="password" show-password />
               </el-form-item>
             </el-col>
           </el-row>
@@ -458,8 +458,10 @@ import {
   getProtocolStream,
   getStreamProtocolLabel,
   getVideoStatusLabel,
+  isValidIpv4,
   normalizeAccessProtocol,
   normalizeVideoStatus,
+  parseRtspEndpoint,
   toApiCameraCreatePayload,
   toApiCameraUpdatePayload,
 } from '@/utils/videoTerminal.js'
@@ -641,7 +643,11 @@ async function openEditModal(camera) {
   const raw = source._raw || source
   switch (form.accessProtocol) {
     case 'rtsp':
-      config.rtspUrl = raw.rtspUrl || source.rtspUrl || ''
+      config.ip =
+        raw.ip ||
+        source.ip ||
+        parseRtspEndpoint(raw.rtspUrl || source.rtspUrl || '').endpoint ||
+        ''
       config.port = Number(raw.port ?? source.port ?? 554)
       config.username = raw.username ?? source.username ?? ''
       config.password = raw.password ?? source.password ?? ''
@@ -723,9 +729,10 @@ function validateForm() {
   const config = form.config
   switch (form.accessProtocol) {
     case 'rtsp':
-      if (!config.rtspUrl?.trim()) return '请填写 RTSP 流地址'
-      if (!config.rtspUrl.trim().toLowerCase().startsWith('rtsp://')) return 'RTSP 流地址必须以 rtsp:// 开头'
+      if (!config.ip?.trim()) return '请填写 IP 地址'
+      if (!isValidIpv4(config.ip)) return 'IP 地址格式不正确'
       if (checkPort(config.port, 'RTSP 端口')) return checkPort(config.port, 'RTSP 端口')
+      if (!config.username?.trim() || !config.password) return 'RTSP 用户名和密码均为必填'
       break
     case 'onvif':
       if (!config.endpoint?.trim()) return '请填写 ONVIF 设备地址'
