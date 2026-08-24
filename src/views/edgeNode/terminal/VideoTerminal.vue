@@ -114,7 +114,7 @@
       destroy-on-close
       @closed="resetCreateForm"
     >
-      <p class="dialog-hint">先选择接入方式，再填写该协议的最小必填字段。</p>
+      <p class="dialog-hint">填写 RTSP 接入的最小必填字段。</p>
       <el-alert v-if="formError" :title="formError" type="error" show-icon :closable="false" class="form-error" />
       <el-form label-position="top" @submit.prevent="handleCreateSubmit">
         <el-row :gutter="12">
@@ -125,14 +125,7 @@
           </el-col>
           <el-col :span="7">
             <el-form-item label="接入方式" required>
-              <el-select v-model="form.accessProtocol" style="width: 100%" @change="changeAccessProtocol">
-                <el-option
-                  v-for="protocol in VIDEO_ACCESS_PROTOCOLS"
-                  :key="protocol.value"
-                  :label="protocol.label"
-                  :value="protocol.value"
-                />
-              </el-select>
+              <el-input model-value="RTSP" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="7">
@@ -144,11 +137,11 @@
 
         <div class="protocol-panel">
           <div class="protocol-title">
-            <span>{{ getAccessProtocolLabel(form.accessProtocol) }} 接入配置</span>
-            <small>视频流协议：{{ getProtocolStream(form.accessProtocol) }}</small>
+            <span>RTSP 接入配置</span>
+            <small>视频流协议：RTSP</small>
           </div>
 
-          <el-row v-if="form.accessProtocol === 'rtsp'" :gutter="12">
+          <el-row :gutter="12">
             <el-col :span="12">
               <el-form-item label="IP地址" required>
                 <el-input v-model="form.config.ip" :placeholder="getProtocolPlaceholder('rtsp')" />
@@ -167,132 +160,6 @@
             <el-col :span="12">
               <el-form-item label="密码" required>
                 <el-input v-model="form.config.password" type="password" show-password />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row v-else-if="form.accessProtocol === 'onvif'" :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="设备地址" required>
-                <el-input v-model="form.config.endpoint" :placeholder="getProtocolPlaceholder('onvif')" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="服务端口" required>
-                <el-input-number v-model="form.config.port" :min="1" :max="65535" controls-position="right" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="用户名" required>
-                <el-input v-model="form.config.username" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="密码" required>
-                <el-input v-model="form.config.password" type="password" show-password />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="通道/配置名称">
-                <el-input v-model="form.config.channelName" placeholder="可选，如 Profile_01" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row v-else-if="form.accessProtocol === 'gb28181'" :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="设备编号" required>
-                <el-input v-model="form.config.deviceId" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="通道编号" required>
-                <el-input v-model="form.config.channelId" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="SIP 服务地址" required>
-                <el-input v-model="form.config.sipServer" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="SIP 端口" required>
-                <el-input-number v-model="form.config.sipPort" :min="1" :max="65535" controls-position="right" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="设备密码" required>
-                <el-input v-model="form.config.password" type="password" show-password />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="传输方式">
-                <el-select v-model="form.config.transport" style="width: 100%">
-                  <el-option label="UDP" value="UDP" />
-                  <el-option label="TCP" value="TCP" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row v-else-if="form.accessProtocol === 'hikvision_sdk' || form.accessProtocol === 'dahua_sdk'" :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="设备地址" required>
-                <el-input v-model="form.config.endpoint" :placeholder="getProtocolPlaceholder(form.accessProtocol)" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="SDK 端口" required>
-                <el-input-number v-model="form.config.sdkPort" :min="1" :max="65535" controls-position="right" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="用户名" required>
-                <el-input v-model="form.config.username" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="密码" required>
-                <el-input v-model="form.config.password" type="password" show-password />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="通道号" required>
-                <el-input
-                  v-model="form.config.channelNo"
-                  :placeholder="form.accessProtocol === 'hikvision_sdk' ? '如 1' : '如 0'"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="码流类型">
-                <el-select v-model="form.config.streamMode" style="width: 100%">
-                  <el-option label="主码流" value="主码流" />
-                  <el-option label="子码流" value="子码流" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row v-else :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="设备序列号" required>
-                <el-input v-model="form.config.deviceSerial" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="SDK 服务地址" required>
-                <el-input v-model="form.config.sdkServer" :placeholder="getProtocolPlaceholder('dji_sdk')" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="通道/载荷编号" required>
-                <el-input v-model="form.config.channelNo" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="访问令牌" required>
-                <el-input v-model="form.config.token" type="password" show-password />
               </el-form-item>
             </el-col>
           </el-row>
@@ -455,7 +322,6 @@ import {
   getAccessProtocolLabel,
   getCameraBrandLabel,
   getProtocolPlaceholder,
-  getProtocolStream,
   getStreamProtocolLabel,
   getVideoStatusLabel,
   isValidIpv4,
@@ -634,57 +500,20 @@ async function openEditModal(camera) {
   }
 
   form.name = source.name || ''
-  form.accessProtocol = normalizeAccessProtocol(
-    source.accessProtocol || source.accessConfig?.accessProtocol || 'rtsp',
-  )
+  form.accessProtocol = 'rtsp'
   form.remark = source.remark || ''
 
-  const config = { ...createProtocolDefaults(form.accessProtocol) }
+  const config = createProtocolDefaults('rtsp')
   const raw = source._raw || source
-  switch (form.accessProtocol) {
-    case 'rtsp':
-      config.ip =
-        raw.ip ||
-        source.ip ||
-        parseRtspEndpoint(raw.rtspUrl || source.rtspUrl || '').endpoint ||
-        ''
-      config.port = Number(raw.port ?? source.port ?? 554)
-      config.username = raw.username ?? source.username ?? ''
-      config.password = raw.password ?? source.password ?? ''
-      break
-    case 'onvif':
-      config.endpoint = raw.ip || source.endpoint || source.ip || ''
-      config.port = Number(raw.port ?? source.port ?? 80)
-      config.username = raw.username ?? source.username ?? ''
-      config.password = raw.password ?? source.password ?? ''
-      config.channelName = raw.channelName ?? source.accessConfig?.channelName ?? ''
-      break
-    case 'gb28181':
-      config.deviceId = raw.username ?? source.username ?? ''
-      config.channelId = raw.channelId ?? source.channelNo ?? ''
-      config.sipServer = raw.ip || source.endpoint || source.ip || ''
-      config.sipPort = Number(raw.port ?? source.port ?? 5060)
-      config.password = raw.password ?? source.password ?? ''
-      config.transport = raw.transport ?? 'UDP'
-      break
-    case 'hikvision_sdk':
-    case 'dahua_sdk':
-      config.endpoint = raw.ip || source.endpoint || source.ip || ''
-      config.sdkPort = Number(raw.port ?? source.port ?? (form.accessProtocol === 'dahua_sdk' ? 37777 : 8000))
-      config.username = raw.username ?? source.username ?? ''
-      config.password = raw.password ?? source.password ?? ''
-      config.channelNo = raw.channelNo ?? source.channelNo ?? ''
-      config.streamMode = (raw.streamType ?? source.streamType) === 'sub' ? '子码流' : '主码流'
-      break
-    case 'dji_sdk':
-      config.deviceSerial = raw.username ?? source.username ?? ''
-      config.sdkServer = raw.ip || source.endpoint || source.ip || ''
-      config.channelNo = raw.channelNo ?? source.channelNo ?? ''
-      config.token = raw.password ?? source.password ?? ''
-      break
-    default:
-      break
-  }
+  config.ip =
+    raw.ip ||
+    source.ip ||
+    parseRtspEndpoint(raw.rtspUrl || source.rtspUrl || '').endpoint ||
+    source.endpoint ||
+    ''
+  config.port = Number(raw.port ?? source.port ?? 554)
+  config.username = raw.username ?? source.username ?? ''
+  config.password = raw.password ?? source.password ?? ''
   form.config = config
   form.towerDeviceCode = source.towerDeviceCode || raw.towerDeviceCode || ''
   form.towerChannelCode = source.towerChannelCode || raw.towerChannelCode || ''
@@ -700,12 +529,6 @@ function resetCreateForm() {
   form.config = next.config
   form.towerDeviceCode = next.towerDeviceCode ?? ''
   form.towerChannelCode = next.towerChannelCode ?? ''
-  formError.value = ''
-}
-
-function changeAccessProtocol(nextProtocol) {
-  form.accessProtocol = nextProtocol
-  form.config = createProtocolDefaults(nextProtocol)
   formError.value = ''
 }
 
@@ -727,40 +550,10 @@ function validateForm() {
   if (duplicate) return '视频终端名称已存在，请使用其他名称'
 
   const config = form.config
-  switch (form.accessProtocol) {
-    case 'rtsp':
-      if (!config.ip?.trim()) return '请填写 IP 地址'
-      if (!isValidIpv4(config.ip)) return 'IP 地址格式不正确'
-      if (checkPort(config.port, 'RTSP 端口')) return checkPort(config.port, 'RTSP 端口')
-      if (!config.username?.trim() || !config.password) return 'RTSP 用户名和密码均为必填'
-      break
-    case 'onvif':
-      if (!config.endpoint?.trim()) return '请填写 ONVIF 设备地址'
-      if (checkPort(config.port, 'ONVIF 服务端口')) return checkPort(config.port, 'ONVIF 服务端口')
-      if (!config.username?.trim() || !config.password) return 'ONVIF 用户名和密码均为必填'
-      break
-    case 'gb28181':
-      if (!config.deviceId?.trim() || !config.channelId?.trim()) return '请填写 GB28181 设备编号和通道编号'
-      if (!config.sipServer?.trim()) return '请填写 SIP 服务地址'
-      if (checkPort(config.sipPort, 'SIP 服务端口')) return checkPort(config.sipPort, 'SIP 服务端口')
-      if (!config.password) return '请填写 GB28181 设备密码'
-      break
-    case 'hikvision_sdk':
-    case 'dahua_sdk':
-      if (!config.endpoint?.trim()) return '请填写设备地址'
-      if (checkPort(config.sdkPort, 'SDK 端口')) return checkPort(config.sdkPort, 'SDK 端口')
-      if (!config.username?.trim() || !config.password) return 'SDK 用户名和密码均为必填'
-      if (!config.channelNo?.trim()) return '请填写通道号'
-      break
-    case 'dji_sdk':
-      if (!config.deviceSerial?.trim()) return '请填写设备序列号'
-      if (!config.sdkServer?.trim()) return '请填写 SDK 服务地址'
-      if (!config.channelNo?.trim()) return '请填写通道/载荷编号'
-      if (!config.token?.trim()) return '请填写访问令牌'
-      break
-    default:
-      return '请选择接入方式'
-  }
+  if (!config.ip?.trim()) return '请填写 IP 地址'
+  if (!isValidIpv4(config.ip)) return 'IP 地址格式不正确'
+  if (checkPort(config.port, 'RTSP 端口')) return checkPort(config.port, 'RTSP 端口')
+  if (!config.username?.trim() || !config.password) return 'RTSP 用户名和密码均为必填'
   return ''
 }
 
