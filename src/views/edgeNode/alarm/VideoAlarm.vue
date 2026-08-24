@@ -139,6 +139,7 @@
                 <AlarmSnapshot
                   :src="getImageUrl(item)"
                   alt="抓拍画面"
+                  :boxes="item.detectionBoxes"
                 />
               </div>
               <div v-else class="alarm-card-preview alarm-no-image">暂无抓拍图</div>
@@ -280,6 +281,7 @@
                 ref="snapshotRef"
                 :src="getImageUrl(selectedForm)"
                 alt="告警抓拍"
+                :boxes="selectedForm.detectionBoxes"
               />
               <div v-else class="alarm-no-image">暂无抓拍图</div>
               <span v-if="getImageUrl(selectedForm)" class="alarm-image-zoom-hint">
@@ -449,6 +451,7 @@
             class="alarm-lightbox-snapshot"
             :src="getImageUrl(selectedForm)"
             alt="放大查看"
+            :boxes="selectedForm.detectionBoxes"
             zoomable
             @zoom-change="imageZoom = $event"
             @pointerdown="lightboxPanning = true"
