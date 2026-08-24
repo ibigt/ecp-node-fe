@@ -383,11 +383,11 @@ export const initialAlgorithmBindings = [
     algorithmIds: ["helmet_vest", "face_recognition"],
     cameraIds: ["cam-01"],
     timing: {
-      confirmDurationSeconds: 3,
+      confirmDurationMinutes: 3,
       repeatMode: "once",
-      repeatIntervalValue: 1,
-      repeatIntervalUnit: "hour",
-      clearDurationSeconds: 15,
+      repeatIntervalDays: 1,
+      detectionStartTime: "08:00",
+      detectionEndTime: "19:00",
       confidence: 75,
       criticalBypassCooldown: true,
       criticalMinRepeatSeconds: 60
@@ -404,11 +404,11 @@ export const initialAlgorithmBindings = [
     algorithmIds: ["fire_smoke"],
     cameraIds: ["cam-02"],
     timing: {
-      confirmDurationSeconds: 2,
+      confirmDurationMinutes: 2,
       repeatMode: "periodic",
-      repeatIntervalValue: 1,
-      repeatIntervalUnit: "hour",
-      clearDurationSeconds: 20,
+      repeatIntervalDays: 1,
+      detectionStartTime: "08:00",
+      detectionEndTime: "19:00",
       confidence: 65,
       criticalBypassCooldown: true,
       criticalMinRepeatSeconds: 60
@@ -425,11 +425,11 @@ export const initialAlgorithmBindings = [
     algorithmIds: ["fall_detection"],
     cameraIds: ["cam-03"],
     timing: {
-      confirmDurationSeconds: 3,
+      confirmDurationMinutes: 3,
       repeatMode: "once",
-      repeatIntervalValue: 1,
-      repeatIntervalUnit: "hour",
-      clearDurationSeconds: 15,
+      repeatIntervalDays: 1,
+      detectionStartTime: "08:00",
+      detectionEndTime: "19:00",
       confidence: 80,
       criticalBypassCooldown: true,
       criticalMinRepeatSeconds: 60

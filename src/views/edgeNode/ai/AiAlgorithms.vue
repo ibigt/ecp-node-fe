@@ -251,23 +251,34 @@
           </div>
           <el-form label-position="top">
             <div class="policy-grid">
-              <el-form-item label="连续满足时长（秒）">
+              <el-form-item label="连续满足时长（分钟）">
                 <el-input-number
-                  v-model="draft.timing.confirmDurationSeconds"
-                  :min="0"
+                  v-model="draft.timing.confirmDurationMinutes"
+                  :min="1"
                   controls-position="right"
                   style="width: 100%"
                 />
                 <div class="field-hint">目标持续满足条件达到此时长后，才建立一条告警事件。</div>
               </el-form-item>
-              <el-form-item label="连续消失多久后解除（秒）">
-                <el-input-number
-                  v-model="draft.timing.clearDurationSeconds"
-                  :min="1"
-                  controls-position="right"
-                  style="width: 100%"
-                />
-                <div class="field-hint">镜头转动造成短暂不可见时，不立即结束当前事件。</div>
+              <el-form-item label="每日检测时间">
+                <div class="detection-time-row">
+                  <el-time-picker
+                    v-model="draft.timing.detectionStartTime"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    placeholder="开始时间"
+                    :clearable="false"
+                  />
+                  <span>至</span>
+                  <el-time-picker
+                    v-model="draft.timing.detectionEndTime"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    placeholder="结束时间"
+                    :clearable="false"
+                  />
+                </div>
+                <div class="field-hint">仅在该时段抽帧送检，支持跨夜。</div>
               </el-form-item>
             </div>
             <el-form-item label="持续事件提醒方式">
@@ -278,7 +289,7 @@
                   @click="draft.timing.repeatMode = 'once'"
                 >
                   <el-radio v-model="draft.timing.repeatMode" value="once">仅首次报警</el-radio>
-                  <small>确认后只联动一次，事件结束后重新武装。</small>
+                  <small>同一目标达到持续时长后报警一次，消失解除后重新武装。</small>
                 </label>
                 <label
                   class="radio-card"
@@ -286,28 +297,74 @@
                   @click="draft.timing.repeatMode = 'periodic'"
                 >
                   <el-radio v-model="draft.timing.repeatMode" value="periodic">按周期重复提醒</el-radio>
-                  <small>同一持续事件按间隔提醒，不重复生成告警记录。</small>
+                  <small>周期到期后重新计时，满足持续时长后再次报警。</small>
                 </label>
               </div>
             </el-form-item>
-            <el-form-item v-if="draft.timing.repeatMode === 'periodic'" label="重复提醒间隔">
+            <el-form-item v-if="draft.timing.repeatMode === 'periodic'" label="周期刷新时间">
               <div class="period-row">
                 <el-input-number
-                  v-model="draft.timing.repeatIntervalValue"
+                  v-model="draft.timing.repeatIntervalDays"
                   :min="1"
                   controls-position="right"
                   style="width: 140px"
                 />
-                <el-select v-model="draft.timing.repeatIntervalUnit" style="width: 120px">
-                  <el-option label="分钟" value="minute" />
-                  <el-option label="小时" value="hour" />
-                </el-select>
+                <span class="period-unit">天</span>
               </div>
             </el-form-item>
             <el-form-item :label="`置信度阈值（${draft.timing.confidence}%）`">
               <el-slider v-model="draft.timing.confidence" :min="30" :max="95" />
             </el-form-item>
           </el-form>
+        </div>
+        <div class="ms-panel fence-card">
+          <div class="fence-card-header">
+            <div>
+              <div class="ms-section-title">电子围栏</div>
+              <div class="selection-hint">每个摄像头 × 算法组合独立配置一个围栏；依次点击画面绘制多边形区域。</div>
+            </div>
+            <span class="count-badge">已配置 {{ configuredFenceCount }} / {{ draft.algorithmIds.length * draft.cameraIds.length }}</span>
+          </div>
+          <div class="fence-algorithm-tabs">
+            <button
+              v-for="algorithmId in draft.algorithmIds"
+              :key="algorithmId"
+              type="button"
+              :class="{ active: activeFenceAlgorithmId === algorithmId }"
+              @click="activateFenceAlgorithm(algorithmId)"
+            >
+              <span>{{ getAlgorithm(algorithmId)?.name || algorithmId }}</span>
+              <small>{{ configuredFenceCountForAlgorithm(algorithmId) }}/{{ draft.cameraIds.length }}</small>
+            </button>
+          </div>
+          <div v-if="activeFence" class="fence-config-layout">
+            <div class="fence-camera-list">
+              <button
+                v-for="cameraId in draft.cameraIds"
+                :key="cameraId"
+                type="button"
+                :class="{ active: activeFenceCameraId === cameraId }"
+                @click="activeFenceCameraId = cameraId"
+              >
+                <span>{{ getCamera(cameraId)?.name || cameraId }}</span>
+                <small :class="{ complete: isFenceComplete(findFence(activeFenceAlgorithmId, cameraId)) }">
+                  {{ isFenceComplete(findFence(activeFenceAlgorithmId, cameraId)) ? '已绘制' : '待绘制' }}
+                </small>
+              </button>
+            </div>
+            <div class="fence-editor-pane">
+              <div class="fence-editor-title">
+                <strong>{{ getAlgorithm(activeFenceAlgorithmId)?.name }}</strong>
+                <span>·</span>
+                <span>{{ getCamera(activeFenceCameraId)?.name }}</span>
+              </div>
+              <PolygonFenceEditor
+                :model-value="activeFence.points"
+                :stream-url="activeCameraStreamUrl"
+                @update:model-value="updateActiveFencePoints"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -334,6 +391,7 @@ import {
   VideoCamera,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PolygonFenceEditor from '@/components/PolygonFenceEditor.vue'
 import {
   getBindingAlgorithmOptions,
   getBindingCameraOptions,
@@ -355,11 +413,11 @@ import {
 const wizardLabels = ['选择视频终端', '选择算法', '配置策略']
 
 const DEFAULT_TIMING = {
-  confirmDurationSeconds: 3,
+  confirmDurationMinutes: 3,
   repeatMode: 'once',
-  repeatIntervalValue: 1,
-  repeatIntervalUnit: 'hour',
-  clearDurationSeconds: 15,
+  repeatIntervalDays: 1,
+  detectionStartTime: '00:00',
+  detectionEndTime: '23:59',
   confidence: 75,
 }
 
@@ -377,6 +435,8 @@ const pagination = ref({ current: 1, size: 10, total: 0 })
 const modalVisible = ref(false)
 const wizardStep = ref(0)
 const draft = ref(createEmptyDraft())
+const activeFenceAlgorithmId = ref('')
+const activeFenceCameraId = ref('')
 let searchTimer = null
 
 function deepClone(value) {
@@ -390,6 +450,7 @@ function createEmptyDraft() {
     enabled: true,
     algorithmIds: [],
     cameraIds: [],
+    fences: [],
     timing: deepClone(DEFAULT_TIMING),
   }
 }
@@ -510,6 +571,8 @@ function resetFilters() {
 
 function resetDraft() {
   draft.value = createEmptyDraft()
+  activeFenceAlgorithmId.value = ''
+  activeFenceCameraId.value = ''
   wizardStep.value = 0
 }
 
@@ -520,6 +583,7 @@ function openCreateModal() {
 
 function openEditModal(binding) {
   draft.value = deepClone(normalizeBinding(binding))
+  syncDraftFences()
   wizardStep.value = 0
   modalVisible.value = true
 }
@@ -527,6 +591,76 @@ function openEditModal(binding) {
 function toggleSelection(field, id) {
   const current = draft.value[field] || []
   draft.value[field] = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+  syncDraftFences()
+}
+
+function fenceKey(algorithmId, cameraId) {
+  return `${algorithmId}::${cameraId}`
+}
+
+function syncDraftFences() {
+  const existing = new Map(
+    (draft.value.fences || []).map((fence) => [fenceKey(fence.algorithmId, fence.cameraId), fence]),
+  )
+  draft.value.fences = draft.value.algorithmIds.flatMap((algorithmId) =>
+    draft.value.cameraIds.map((cameraId) => {
+      const saved = existing.get(fenceKey(algorithmId, cameraId))
+      return saved || { algorithmId, cameraId, points: [] }
+    }),
+  )
+  ensureActiveFenceSelection()
+}
+
+function ensureActiveFenceSelection() {
+  if (!draft.value.algorithmIds.includes(activeFenceAlgorithmId.value)) {
+    activeFenceAlgorithmId.value = draft.value.algorithmIds[0] || ''
+  }
+  if (!draft.value.cameraIds.includes(activeFenceCameraId.value)) {
+    activeFenceCameraId.value = draft.value.cameraIds[0] || ''
+  }
+}
+
+function activateFenceAlgorithm(algorithmId) {
+  activeFenceAlgorithmId.value = algorithmId
+  ensureActiveFenceSelection()
+}
+
+function findFence(algorithmId, cameraId) {
+  return (draft.value.fences || []).find(
+    (fence) => fence.algorithmId === algorithmId && fence.cameraId === cameraId,
+  )
+}
+
+const activeFence = computed(() => findFence(activeFenceAlgorithmId.value, activeFenceCameraId.value))
+const activeCameraStreamUrl = computed(() => (
+  activeFenceCameraId.value
+    ? `/api/cameras/${encodeURIComponent(activeFenceCameraId.value)}/stream`
+    : ''
+))
+const configuredFenceCount = computed(() =>
+  (draft.value.fences || []).filter(isFenceComplete).length,
+)
+
+function configuredFenceCountForAlgorithm(algorithmId) {
+  return (draft.value.fences || []).filter(
+    (fence) => fence.algorithmId === algorithmId && isFenceComplete(fence),
+  ).length
+}
+
+function polygonArea(points = []) {
+  if (!Array.isArray(points) || points.length < 3) return 0
+  return Math.abs(points.reduce((sum, point, index) => {
+    const next = points[(index + 1) % points.length]
+    return sum + Number(point?.[0]) * Number(next?.[1]) - Number(next?.[0]) * Number(point?.[1])
+  }, 0)) / 2
+}
+
+function isFenceComplete(fence) {
+  return Array.isArray(fence?.points) && fence.points.length >= 3 && polygonArea(fence.points) >= 0.0001
+}
+
+function updateActiveFencePoints(points) {
+  if (activeFence.value) activeFence.value.points = points
 }
 
 function getBindingConflicts(candidate, excludedId = '') {
@@ -577,12 +711,29 @@ function validateDraft(candidate) {
   if (normalized.cameraIds.length === 0) errors.push('至少选择一个视频终端')
   if (normalized.algorithmIds.some((id) => !getAlgorithm(id))) errors.push('绑定方案包含已删除的算法，请重新选择')
   if (normalized.cameraIds.some((id) => !getCamera(id))) errors.push('绑定方案包含已删除的视频终端，请重新选择')
-
-  if (!Number.isFinite(Number(normalized.timing.confirmDurationSeconds)) || Number(normalized.timing.confirmDurationSeconds) < 0) {
-    errors.push('连续满足时长必须是大于等于 0 的数字')
+  const expectedFenceCount = normalized.algorithmIds.length * normalized.cameraIds.length
+  if (normalized.fences.length !== expectedFenceCount) {
+    errors.push(`每个摄像头 × 算法组合都需要电子围栏，共需配置 ${expectedFenceCount} 个`)
+  } else {
+    const incomplete = normalized.fences.find((fence) => !isFenceComplete(fence))
+    if (incomplete) {
+      errors.push(
+        `${getAlgorithm(incomplete.algorithmId)?.name || incomplete.algorithmId} × ${getCamera(incomplete.cameraId)?.name || incomplete.cameraId} 尚未完成电子围栏绘制`,
+      )
+    }
   }
-  if (!Number.isFinite(Number(normalized.timing.clearDurationSeconds)) || Number(normalized.timing.clearDurationSeconds) < 1) {
-    errors.push('事件解除确认必须至少为 1 秒')
+
+  if (!Number.isInteger(Number(normalized.timing.confirmDurationMinutes)) || Number(normalized.timing.confirmDurationMinutes) < 1) {
+    errors.push('连续满足时长至少为 1 分钟')
+  }
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/
+  if (
+    !timePattern.test(normalized.timing.detectionStartTime || '') ||
+    !timePattern.test(normalized.timing.detectionEndTime || '')
+  ) {
+    errors.push('请选择有效的每日检测时间')
+  } else if (normalized.timing.detectionStartTime === normalized.timing.detectionEndTime) {
+    errors.push('检测开始时间和结束时间不能相同')
   }
   if (
     !Number.isFinite(Number(normalized.timing.confidence)) ||
@@ -593,9 +744,9 @@ function validateDraft(candidate) {
   }
   if (
     normalized.timing.repeatMode === 'periodic' &&
-    (!Number.isInteger(Number(normalized.timing.repeatIntervalValue)) || Number(normalized.timing.repeatIntervalValue) < 1)
+    (!Number.isInteger(Number(normalized.timing.repeatIntervalDays)) || Number(normalized.timing.repeatIntervalDays) < 1)
   ) {
-    errors.push('周期提醒间隔必须是正整数')
+    errors.push('周期刷新时间至少为 1 天')
   }
 
   const conflicts = getBindingConflicts(normalized, normalized.id)
@@ -616,6 +767,7 @@ function handleNext() {
     return
   }
   wizardStep.value = Math.min(2, wizardStep.value + 1)
+  if (wizardStep.value === 2) syncDraftFences()
 }
 
 async function handleSave() {
@@ -1183,6 +1335,103 @@ onMounted(() => {
   padding: 14px;
 }
 
+.fence-card {
+  padding: 14px;
+}
+
+.fence-card-header,
+.fence-editor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fence-algorithm-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.fence-algorithm-tabs button,
+.fence-camera-list button {
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.fence-algorithm-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+.fence-algorithm-tabs button.active,
+.fence-camera-list button.active {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.fence-algorithm-tabs small,
+.fence-camera-list small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.fence-config-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.fence-camera-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.fence-camera-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.fence-camera-list small.complete {
+  color: #16a34a;
+}
+
+.fence-editor-pane {
+  min-width: 0;
+}
+
+.fence-editor-title {
+  justify-content: flex-start;
+  margin-bottom: 8px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.fence-editor-title strong {
+  color: #1e293b;
+}
+
+:deep(.binding-dialog .el-dialog__body) {
+  max-height: 72vh;
+  overflow-y: auto;
+}
+
 .radio-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1216,9 +1465,39 @@ onMounted(() => {
   gap: 10px;
 }
 
+.detection-time-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  color: #64748b;
+}
+
+.detection-time-row :deep(.el-date-editor) {
+  width: 100%;
+}
+
+.period-unit {
+  color: #475569;
+  font-size: 13px;
+}
+
 .custom-page {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+  .fence-config-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .fence-camera-list {
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+  }
 }
 </style>

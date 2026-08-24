@@ -235,7 +235,11 @@ function parseDetectionBox(raw, fallbackLabel = '', parentImageSize = null) {
       y = y1
       w = Number(x2) - Number(x1)
       h = Number(y2) - Number(y1)
-      coordinatesArePixels = Boolean(imageSize)
+      // bbox_xyxy 可能已经是 0~1 归一化坐标；即使同时返回 image_size，也不能再除一次。
+      const xyxyValues = [x1, y1, x2, y2].map(Number)
+      const coordinatesAreNormalized = xyxyValues.every(Number.isFinite)
+        && xyxyValues.every((value) => value >= 0 && value <= 1.000001)
+      coordinatesArePixels = Boolean(imageSize) && !coordinatesAreNormalized
     }
   }
 
@@ -320,6 +324,7 @@ export function toViewAlarm(record) {
     id: record.id,
     cameraId: record.cameraId,
     cameraName: record.cameraName,
+    sourceType: record.sourceType || (!record.cameraId && record.cameraName === '手动解析' ? 'manual' : 'camera'),
     algorithm: record.algorithm,
     alertName: trimAlertName(record.alertName),
     level: record.level,
@@ -1248,12 +1253,23 @@ export function toViewBinding(binding = {}) {
     enabled: binding.enabled !== false,
     algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
     cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    fences: Array.isArray(binding.fences)
+      ? binding.fences.map((fence) => ({
+          cameraId: fence.cameraId || '',
+          algorithmId: fence.algorithmId || '',
+          points: Array.isArray(fence.points)
+            ? fence.points.map((point) => [Number(point?.[0]), Number(point?.[1])])
+            : [],
+        }))
+      : [],
     timing: {
-      confirmDurationSeconds: binding.timing?.confirmDurationSeconds ?? 3,
+      confirmDurationMinutes:
+        binding.timing?.confirmDurationMinutes ?? binding.timing?.confirmDurationSeconds ?? 3,
       repeatMode: binding.timing?.repeatMode || 'once',
-      repeatIntervalValue: binding.timing?.repeatIntervalValue ?? 1,
-      repeatIntervalUnit: binding.timing?.repeatIntervalUnit || 'hour',
-      clearDurationSeconds: binding.timing?.clearDurationSeconds ?? 15,
+      repeatIntervalDays:
+        binding.timing?.repeatIntervalDays ?? binding.timing?.repeatIntervalValue ?? 1,
+      detectionStartTime: binding.timing?.detectionStartTime || '00:00',
+      detectionEndTime: binding.timing?.detectionEndTime || '23:59',
       confidence: binding.timing?.confidence ?? 75,
     },
   }
@@ -1265,12 +1281,21 @@ export function toApiBinding(binding = {}) {
     enabled: binding.enabled !== false,
     algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
     cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    fences: Array.isArray(binding.fences)
+      ? binding.fences.map((fence) => ({
+          cameraId: fence.cameraId,
+          algorithmId: fence.algorithmId,
+          points: Array.isArray(fence.points)
+            ? fence.points.map((point) => [Number(point?.[0]), Number(point?.[1])])
+            : [],
+        }))
+      : [],
     timing: {
-      confirmDurationSeconds: Number(binding.timing?.confirmDurationSeconds) || 0,
+      confirmDurationMinutes: Number(binding.timing?.confirmDurationMinutes) || 1,
       repeatMode: binding.timing?.repeatMode || 'once',
-      repeatIntervalValue: Number(binding.timing?.repeatIntervalValue) || 1,
-      repeatIntervalUnit: binding.timing?.repeatIntervalUnit || 'hour',
-      clearDurationSeconds: Number(binding.timing?.clearDurationSeconds) || 1,
+      repeatIntervalDays: Number(binding.timing?.repeatIntervalDays) || 1,
+      detectionStartTime: binding.timing?.detectionStartTime || '00:00',
+      detectionEndTime: binding.timing?.detectionEndTime || '23:59',
       confidence: Number(binding.timing?.confidence) || 75,
     },
   }

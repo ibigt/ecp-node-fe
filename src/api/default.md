@@ -2993,11 +2993,11 @@
   "algorithmIds": [],
   "cameraIds": [],
   "timing": {
-    "confirmDurationSeconds": 0,
+    "confirmDurationMinutes": 0,
+    "detectionStartTime": "",
+    "detectionEndTime": "",
     "repeatMode": "",
-    "repeatIntervalValue": 0,
-    "repeatIntervalUnit": "",
-    "clearDurationSeconds": 0,
+    "repeatIntervalDays": 0,
     "confidence": 0
   }
 }
@@ -3015,11 +3015,11 @@
 |&emsp;&emsp;algorithmIds|绑定的算法标识列表（至少 1 个）||false|array|string|
 |&emsp;&emsp;cameraIds|绑定的视频终端 ID 列表（至少 1 个）||false|array|string|
 |&emsp;&emsp;timing|告警时序配置||false|BindingTimingForm|BindingTimingForm|
-|&emsp;&emsp;&emsp;&emsp;confirmDurationSeconds|连续满足时长（秒），目标持续满足达到此时长才建立告警事件||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式（once 仅首次报警 / periodic 按周期重复提醒）||false|string||
-|&emsp;&emsp;&emsp;&emsp;repeatIntervalValue|重复提醒间隔值（periodic 时有效，正整数）||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;repeatIntervalUnit|重复提醒间隔单位（minute 分钟 / hour 小时）||false|string||
-|&emsp;&emsp;&emsp;&emsp;clearDurationSeconds|连续消失解除时长（秒），短暂不可见不立即结束事件||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;confirmDurationMinutes|同一目标连续满足时长（分钟），达到后首次报警||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;detectionStartTime|每日检测开始时间（HH:mm）||false|string||
+|&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）||false|string||
+|&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时||false|string||
+|&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）||false|integer(int32)||
 |&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95||false|integer(int32)||
 
 
@@ -3079,11 +3079,11 @@
   "algorithmIds": [],
   "cameraIds": [],
   "timing": {
-    "confirmDurationSeconds": 0,
+    "confirmDurationMinutes": 0,
+    "detectionStartTime": "",
+    "detectionEndTime": "",
     "repeatMode": "",
-    "repeatIntervalValue": 0,
-    "repeatIntervalUnit": "",
-    "clearDurationSeconds": 0,
+    "repeatIntervalDays": 0,
     "confidence": 0
   },
   "id": ""
@@ -3102,11 +3102,11 @@
 |&emsp;&emsp;algorithmIds|绑定的算法标识列表（至少 1 个）||false|array|string|
 |&emsp;&emsp;cameraIds|绑定的视频终端 ID 列表（至少 1 个）||false|array|string|
 |&emsp;&emsp;timing|告警时序配置||false|BindingTimingForm|BindingTimingForm|
-|&emsp;&emsp;&emsp;&emsp;confirmDurationSeconds|连续满足时长（秒），目标持续满足达到此时长才建立告警事件||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式（once 仅首次报警 / periodic 按周期重复提醒）||false|string||
-|&emsp;&emsp;&emsp;&emsp;repeatIntervalValue|重复提醒间隔值（periodic 时有效，正整数）||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;repeatIntervalUnit|重复提醒间隔单位（minute 分钟 / hour 小时）||false|string||
-|&emsp;&emsp;&emsp;&emsp;clearDurationSeconds|连续消失解除时长（秒），短暂不可见不立即结束事件||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;confirmDurationMinutes|同一目标连续满足时长（分钟），达到后首次报警||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;detectionStartTime|每日检测开始时间（HH:mm）||false|string||
+|&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）||false|string||
+|&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时||false|string||
+|&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）||false|integer(int32)||
 |&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95||false|integer(int32)||
 |&emsp;&emsp;id|绑定方案 ID（必填）||false|string||
 
@@ -3333,11 +3333,11 @@
 |&emsp;&emsp;&emsp;&emsp;algorithmIds|绑定的算法标识列表（至少 1 个）|array|string|
 |&emsp;&emsp;&emsp;&emsp;cameraIds|绑定的视频终端 ID 列表（至少 1 个）|array|string|
 |&emsp;&emsp;&emsp;&emsp;timing|告警时序配置|BindingTimingForm|BindingTimingForm|
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;confirmDurationSeconds|连续满足时长（秒），目标持续满足达到此时长才建立告警事件|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式（once 仅首次报警 / periodic 按周期重复提醒）|string||
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatIntervalValue|重复提醒间隔值（periodic 时有效，正整数）|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatIntervalUnit|重复提醒间隔单位（minute 分钟 / hour 小时）|string||
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;clearDurationSeconds|连续消失解除时长（秒），短暂不可见不立即结束事件|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;confirmDurationMinutes|同一目标连续满足时长（分钟），达到后首次报警|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;detectionStartTime|每日检测开始时间（HH:mm）|string||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）|string||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时|string||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）|integer(int32)||
 |&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95|integer(int32)||
 |&emsp;&emsp;total||integer(int64)||
 |&emsp;&emsp;size||integer(int64)||
@@ -3367,11 +3367,11 @@
 				"algorithmIds": [],
 				"cameraIds": [],
 				"timing": {
-					"confirmDurationSeconds": 0,
+					"confirmDurationMinutes": 0,
+					"detectionStartTime": "",
+					"detectionEndTime": "",
 					"repeatMode": "",
-					"repeatIntervalValue": 0,
-					"repeatIntervalUnit": "",
-					"clearDurationSeconds": 0,
+					"repeatIntervalDays": 0,
 					"confidence": 0
 				}
 			}

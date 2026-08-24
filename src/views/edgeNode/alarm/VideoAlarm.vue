@@ -5,16 +5,37 @@
         <div class="search-row">
         <div class="search-filters">
         <div class="filter-select-wrap">
-          <span class="filter-label">监控设备</span>
+          <span class="filter-label">数据来源</span>
           <el-select
             v-model="selectedSource"
-            class="filter-select-el"
-            placeholder="请选择监控设备"
+            class="filter-select-el filter-camera-el"
+            placeholder="请选择数据来源"
             clearable
+            popper-class="ms-topbar-select-dropdown"
+            @change="handleSourceChange"
+          >
+            <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
+          </el-select>
+        </div>
+        <div class="filter-select-wrap">
+          <span class="filter-label">生效算法</span>
+          <el-select
+            v-model="selectedAlgorithm"
+            class="filter-select-el filter-algorithm-el"
+            :placeholder="selectedSource ? '请选择生效算法' : '请先选择摄像头'"
+            :disabled="!selectedSource"
+            clearable
+            filterable
+            no-data-text="该摄像头暂无生效算法"
             popper-class="ms-topbar-select-dropdown"
             @change="handleFilterChange"
           >
-            <el-option v-for="dev in deviceList" :key="dev.id" :label="dev.name" :value="dev.id" />
+            <el-option
+              v-for="algorithm in effectiveAlgorithmList"
+              :key="algorithm.id"
+              :label="algorithm.name"
+              :value="algorithm.id"
+            />
           </el-select>
         </div>
         <div class="filter-select-wrap">
@@ -26,7 +47,7 @@
             start-placeholder="开始时间"
             end-placeholder="结束时间"
             value-format="YYYY-MM-DD HH:mm:ss"
-            style="width: 380px"
+            class="filter-time-el"
           />
         </div>
         <div class="filter-select-wrap">
@@ -40,6 +61,7 @@
             :controls="false"
             :value-on-clear="null"
             placeholder="请输入"
+            @change="handleFilterChange"
           />
           <span class="filter-suffix">%</span>
         </div>
@@ -484,7 +506,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTableHeight } from '@/utils/useTableHeight'
 import {
   getAlarmList,
-  getCameraList,
+  getBindingCameraOptions,
+  getBindingAlgorithmOptions,
+  getBindingList,
   getAlarmDetail,
   confirmAlarm,
   batchConfirmAlarms,
@@ -492,7 +516,8 @@ import {
 import {
   toViewAlarm,
   parsePageData,
-  toViewCameraTerminal,
+  toViewIdNameOption,
+  toViewBinding,
   resolveAlarmSnapshot,
 } from '@/api/edgeNode/adapters.js'
 import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
@@ -507,6 +532,8 @@ const LEVEL_LABELS = {
   critical: '严重 (critical)',
   fatal: '致命 (fatal)',
 }
+
+const MANUAL_SOURCE_VALUE = '__manual__'
 
 function getImageUrl(item) {
   return item?.snapshotUrl || resolveAlarmSnapshot(item) || ''
@@ -551,9 +578,12 @@ function levelLabel(level) {
 }
 
 const deviceList = ref([])
+const algorithmList = ref([])
+const activeBindings = ref([])
 const recordsList = ref([])
 const viewMode = ref('card')
 const selectedSource = ref('')
+const selectedAlgorithm = ref('')
 const dateRange = ref(null)
 const minConfidence = ref(null)
 const confirmedStatus = ref('all')
@@ -575,6 +605,16 @@ const processingNoteDraft = ref('')
 const pagination = ref({ current: 1, size: 12, total: 0, pages: 0 })
 const startIndex = computed(() => (pagination.value.current - 1) * pagination.value.size)
 const detailAnalysisRows = computed(() => getAnalysisRows(selectedForm.value))
+const effectiveAlgorithmList = computed(() => {
+  if (!selectedSource.value) return []
+  if (selectedSource.value === MANUAL_SOURCE_VALUE) return algorithmList.value
+  const algorithmIds = new Set(
+    activeBindings.value
+      .filter((binding) => binding.enabled && binding.cameraIds.includes(selectedSource.value))
+      .flatMap((binding) => binding.algorithmIds),
+  )
+  return algorithmList.value.filter((algorithm) => algorithmIds.has(algorithm.id))
+})
 
 function formatTime(time) {
   if (!time) return '--'
@@ -677,13 +717,45 @@ function handleOpenConfirmation() {
 
 async function loadDeviceList() {
   try {
-    const res = await getCameraList({ current: 1, size: 100, keyword: '' })
-    const { records } = parsePageData(res)
-    const cams = records.map(toViewCameraTerminal)
-    deviceList.value = cams.map((c) => ({ id: c.id, name: c.name }))
+    const res = await getBindingCameraOptions()
+    const list = Array.isArray(res?.data) ? res.data : []
+    deviceList.value = [
+      { id: MANUAL_SOURCE_VALUE, name: '手动解析' },
+      ...list.map(toViewIdNameOption).filter(Boolean),
+    ]
   } catch {
-    deviceList.value = []
+    deviceList.value = [{ id: MANUAL_SOURCE_VALUE, name: '手动解析' }]
   }
+}
+
+async function loadAlgorithmList() {
+  try {
+    const res = await getBindingAlgorithmOptions()
+    const list = Array.isArray(res?.data) ? res.data : []
+    algorithmList.value = list.map(toViewIdNameOption).filter(Boolean)
+  } catch {
+    algorithmList.value = []
+  }
+}
+
+async function loadActiveBindings() {
+  try {
+    const res = await getBindingList({
+      current: 1,
+      size: 1000,
+      keyword: '',
+      status: 'enabled',
+    })
+    const page = parsePageData(res)
+    activeBindings.value = page.records.map(toViewBinding)
+  } catch {
+    activeBindings.value = []
+  }
+}
+
+function handleSourceChange() {
+  selectedAlgorithm.value = ''
+  handleFilterChange()
 }
 
 function handleFilterChange() {
@@ -700,9 +772,12 @@ async function fetchAlarms() {
       current,
       size,
       keyword: '',
-      cameraId: selectedSource.value || '',
+      sourceType: selectedSource.value === MANUAL_SOURCE_VALUE ? 'manual' : '',
+      cameraId: selectedSource.value === MANUAL_SOURCE_VALUE ? '' : selectedSource.value || '',
+      algorithm: selectedAlgorithm.value || '',
       startTime: dateRange.value?.[0] ?? '',
       endTime: dateRange.value?.[1] ?? '',
+      minConfidence: minConfidence.value,
     }
     if (confirmedStatus.value === 'confirmed') {
       params.confirmed = 1
@@ -787,7 +862,7 @@ async function handleBatchConfirm() {
 }
 
 onMounted(async () => {
-  await loadDeviceList()
+  await Promise.all([loadDeviceList(), loadAlgorithmList(), loadActiveBindings()])
   await fetchAlarms()
   await openAlarmFromQuery()
 })
@@ -887,13 +962,13 @@ async function handleOpenDetail(item) {
 .search-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .search-filters {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   flex: 1;
   min-width: 0;
@@ -921,15 +996,27 @@ async function handleOpenDetail(item) {
 }
 
 .filter-select-el {
-  min-width: 180px;
+  width: 160px;
+  min-width: 160px;
+}
+
+.filter-camera-el,
+.filter-algorithm-el {
+  width: 170px;
+  min-width: 170px;
+}
+
+.filter-time-el {
+  width: 310px !important;
 }
 
 .filter-confirmed-el {
-  min-width: 120px;
+  width: 108px;
+  min-width: 108px;
 }
 
 .filter-confidence-el {
-  width: 88px;
+  width: 76px;
 }
 
 .filter-confidence-el :deep(.el-input__wrapper) {
