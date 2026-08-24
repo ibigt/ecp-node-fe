@@ -156,6 +156,16 @@ export const getProtocolPlaceholder = (protocol) => {
   return '192.168.1.60 或设备域名'
 }
 
+export const toApiCameraUpdatePayload = (form, id) => {
+  const created = toApiCameraCreatePayload(form)
+  return {
+    id,
+    ...created,
+    // 完整编辑：密码为空表示不修改（后端仅在非空时覆盖）
+    password: form.config?.password || '',
+  }
+}
+
 export const toApiCameraTestPayload = (form) => {
   const created = toApiCameraCreatePayload(form)
   return {
@@ -174,6 +184,8 @@ export const toApiCameraCreatePayload = (form) => {
   const streamType = config.streamMode === '子码流' ? 'sub' : 'main'
   const accessProtocol = normalizeAccessProtocol(form.accessProtocol)
   const remark = form.remark?.trim() || ''
+  const towerDeviceCode = form.towerDeviceCode?.trim() || ''
+  const towerChannelCode = form.towerChannelCode?.trim() || ''
 
   switch (form.accessProtocol) {
     case 'onvif':
@@ -190,6 +202,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl: '',
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     case 'gb28181':
       return {
@@ -205,6 +219,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl: `gb28181://${config.deviceId}/${config.channelId}`,
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     case 'hikvision_sdk':
       return {
@@ -220,6 +236,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl: '',
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     case 'dahua_sdk':
       return {
@@ -235,6 +253,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl: '',
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     case 'dji_sdk':
       return {
@@ -250,6 +270,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl: `dji://${config.deviceSerial}/${config.channelNo}`,
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     case 'rtsp':
     default: {
@@ -268,6 +290,8 @@ export const toApiCameraCreatePayload = (form) => {
         rtspUrl,
         resolution: '1920x1080',
         remark,
+        towerDeviceCode,
+        towerChannelCode,
       }
     }
   }

@@ -86,10 +86,11 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="right" fixed="right">
+        <el-table-column label="操作" width="210" align="right" fixed="right">
           <template #default="{ row }">
             <div class="action-buttons">
               <el-button type="primary" link @click="openDetails(row)">详情</el-button>
+              <el-button type="primary" link @click="openEditModal(row)">修改</el-button>
               <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
             </div>
           </template>
@@ -108,7 +109,7 @@
 
     <el-dialog
       v-model="showCreateModal"
-      title="新增视频终端"
+      :title="editingCameraId ? '修改视频终端' : '新增视频终端'"
       width="760px"
       destroy-on-close
       @closed="resetCreateForm"
@@ -296,11 +297,32 @@
             </el-col>
           </el-row>
         </div>
+
+        <div class="protocol-panel">
+          <div class="protocol-title">
+            <span>铁塔视联平台</span>
+            <small>告警推送至铁塔平台所需编码</small>
+          </div>
+          <el-row :gutter="12">
+            <el-col :span="12">
+              <el-form-item label="铁塔设备编码">
+                <el-input v-model="form.towerDeviceCode" placeholder="如 34010400581314000096-34010400002009065240" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="铁塔通道编码">
+                <el-input v-model="form.towerChannelCode" placeholder="如 34010400581314000096@34010400002009065240" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="showCreateModal = false">取消</el-button>
         <el-button :loading="testingConnection" @click="handleTestConnection">测试连通性</el-button>
-        <el-button type="primary" :icon="Plus" :loading="loading" @click="handleCreateSubmit">保存视频终端</el-button>
+        <el-button type="primary" :icon="Plus" :loading="loading" @click="handleCreateSubmit">
+          {{ editingCameraId ? '保存修改' : '保存视频终端' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -408,6 +430,7 @@ import {
   getCameraDetail,
   getCameraList,
   testCameraConnection,
+  updateCamera,
 } from '@/api/edgeNode'
 import {
   parsePageData,
@@ -427,6 +450,7 @@ import {
   normalizeVideoStatus,
   toApiCameraCreatePayload,
   toApiCameraTestPayload,
+  toApiCameraUpdatePayload,
 } from '@/utils/videoTerminal.js'
 
 const tableHeight = useTableHeight(259)
@@ -443,6 +467,8 @@ const selectedCamera = ref(null)
 const formError = ref('')
 const form = reactive(createEmptyForm())
 const detailLoading = ref(false)
+/** 正在编辑的视频终端 ID（null 表示新增模式） */
+const editingCameraId = ref(null)
 
 const hasActiveFilters = computed(
   () => Boolean(keyword.value.trim()) || protocolFilter.value !== 'all' || statusFilter.value !== 'all',
@@ -545,6 +571,8 @@ function createEmptyForm() {
     accessProtocol: 'rtsp',
     remark: '',
     config: createProtocolDefaults('rtsp'),
+    towerDeviceCode: '',
+    towerChannelCode: '',
   }
 }
 
@@ -560,7 +588,80 @@ function statusClass(status) {
 }
 
 function openCreateModal() {
+  editingCameraId.value = null
   resetCreateForm()
+  showCreateModal.value = true
+}
+
+/** 打开修改弹窗：回填该视频终端的配置到表单 */
+async function openEditModal(camera) {
+  editingCameraId.value = camera.id
+  resetCreateForm()
+
+  // 优先拉详情（完整字段），失败时用列表数据回填
+  let source = camera
+  try {
+    const res = await getCameraDetail(camera.id)
+    if (res?.data) {
+      source = toViewCameraDetail(res.data, camera) || toViewCameraTerminal(res.data || camera)
+    }
+  } catch {
+    /* 列表数据仍可回填 */
+  }
+
+  form.name = source.name || ''
+  form.accessProtocol = normalizeAccessProtocol(
+    source.accessProtocol || source.accessConfig?.accessProtocol || 'rtsp',
+  )
+  form.remark = source.remark || ''
+
+  const config = { ...createProtocolDefaults(form.accessProtocol) }
+  const raw = source._raw || source
+  switch (form.accessProtocol) {
+    case 'rtsp':
+      config.rtspUrl = raw.rtspUrl || source.rtspUrl || ''
+      config.port = Number(raw.port ?? source.port ?? 554)
+      config.username = raw.username ?? source.username ?? ''
+      config.password = raw.password ?? source.password ?? ''
+      break
+    case 'onvif':
+      config.endpoint = raw.ip || source.endpoint || source.ip || ''
+      config.port = Number(raw.port ?? source.port ?? 80)
+      config.username = raw.username ?? source.username ?? ''
+      config.password = raw.password ?? source.password ?? ''
+      config.channelName = raw.channelName ?? source.accessConfig?.channelName ?? ''
+      break
+    case 'gb28181':
+      config.deviceId = raw.username ?? source.username ?? ''
+      config.channelId = raw.channelId ?? source.channelNo ?? ''
+      config.sipServer = raw.ip || source.endpoint || source.ip || ''
+      config.sipPort = Number(raw.port ?? source.port ?? 5060)
+      config.password = raw.password ?? source.password ?? ''
+      config.transport = raw.transport ?? 'UDP'
+      break
+    case 'hikvision_sdk':
+    case 'dahua_sdk':
+      config.endpoint = raw.ip || source.endpoint || source.ip || ''
+      config.sdkPort = Number(raw.port ?? source.port ?? (form.accessProtocol === 'dahua_sdk' ? 37777 : 8000))
+      config.username = raw.username ?? source.username ?? ''
+      config.password = raw.password ?? source.password ?? ''
+      config.channelNo = raw.channelNo ?? source.channelNo ?? ''
+      config.streamMode = (raw.streamType ?? source.streamType) === 'sub' ? '子码流' : '主码流'
+      break
+    case 'dji_sdk':
+      config.deviceSerial = raw.username ?? source.username ?? ''
+      config.sdkServer = raw.ip || source.endpoint || source.ip || ''
+      config.channelNo = raw.channelNo ?? source.channelNo ?? ''
+      config.token = raw.password ?? source.password ?? ''
+      break
+    default:
+      break
+  }
+  form.config = config
+  // 铁塔视联平台编码（详情接口已脱敏，用 _raw 里的完整值回填）
+  form.towerDeviceCode = raw.towerDeviceCode ?? source.towerDeviceCode ?? ''
+  form.towerChannelCode = raw.towerChannelCode ?? source.towerChannelCode ?? ''
+  formError.value = ''
   showCreateModal.value = true
 }
 
@@ -570,6 +671,8 @@ function resetCreateForm() {
   form.accessProtocol = next.accessProtocol
   form.remark = next.remark
   form.config = next.config
+  form.towerDeviceCode = next.towerDeviceCode ?? ''
+  form.towerChannelCode = next.towerChannelCode ?? ''
   formError.value = ''
 }
 
@@ -588,9 +691,13 @@ function checkPort(value, label) {
 function validateForm() {
   const name = form.name.trim()
   if (!name) return '请填写视频终端名称'
-  if ((cameraStreams.value ?? []).some((camera) => camera.name?.trim().toLowerCase() === name.toLowerCase())) {
-    return '视频终端名称已存在，请使用其他名称'
-  }
+  // 新增模式校验重名；修改模式排除自身
+  const duplicate = (cameraStreams.value ?? []).some(
+    (camera) =>
+      camera.id !== editingCameraId.value &&
+      camera.name?.trim().toLowerCase() === name.toLowerCase(),
+  )
+  if (duplicate) return '视频终端名称已存在，请使用其他名称'
 
   const config = form.config
   switch (form.accessProtocol) {
@@ -651,9 +758,14 @@ async function handleCreateSubmit() {
 
   loading.value = true
   try {
-    await createCamera(toApiCameraCreatePayload(form))
+    if (editingCameraId.value) {
+      await updateCamera(toApiCameraUpdatePayload(form, editingCameraId.value))
+      ElMessage.success('视频终端修改成功')
+    } else {
+      await createCamera(toApiCameraCreatePayload(form))
+      ElMessage.success('视频终端创建成功')
+    }
     showCreateModal.value = false
-    ElMessage.success('视频终端创建成功')
     await fetchCameras()
     refreshEdgeData()
   } catch {
