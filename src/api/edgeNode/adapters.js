@@ -441,6 +441,8 @@ export function toViewCameraTerminal(cam) {
     passwordConfigured: cam.passwordConfigured,
     channels: Array.isArray(cam.channels) ? cam.channels : [],
     algorithms: Array.isArray(cam.algorithms) ? cam.algorithms : [],
+    towerDeviceCode: cam.towerDeviceCode ?? '',
+    towerChannelCode: cam.towerChannelCode ?? '',
     _raw: {
       ...cam,
       modelIds,
@@ -456,10 +458,28 @@ function unwrapCameraDetailPayload(raw) {
   return raw
 }
 
+/** 详情接口可能对铁塔编码脱敏，优先展示完整值 */
+function resolveTowerDisplayCode(detailValue, fallbackValue) {
+  const detail = String(detailValue ?? '').trim()
+  const fallback = String(fallbackValue ?? '').trim()
+  if (!detail) return fallback
+  if (detail.includes('*') && fallback && !fallback.includes('*')) return fallback
+  return detail
+}
+
 /** /api/cameras/detail CameraDetailVO → 详情弹窗结构 */
 export function toViewCameraDetail(raw, previous) {
   const detail = unwrapCameraDetailPayload(raw)
   if (!detail) return previous || null
+  const prevRaw = previous?._raw ?? previous
+  const towerDeviceCode = resolveTowerDisplayCode(
+    detail.towerDeviceCode,
+    prevRaw?.towerDeviceCode ?? previous?.towerDeviceCode,
+  )
+  const towerChannelCode = resolveTowerDisplayCode(
+    detail.towerChannelCode,
+    prevRaw?.towerChannelCode ?? previous?.towerChannelCode,
+  )
   const algorithms = Array.isArray(detail.algorithms) ? detail.algorithms : []
   const algorithmIds = algorithms.map((item) => item.id).filter(Boolean)
   const hasRoi =
@@ -472,6 +492,8 @@ export function toViewCameraDetail(raw, previous) {
     ...previous?._raw,
     ...previous,
     ...detail,
+    towerDeviceCode,
+    towerChannelCode,
     ip: detail.endpoint || detail.ip || previous?.ip || previous?.endpoint,
     endpoint: detail.endpoint || previous?.endpoint || detail.ip || previous?.ip,
     cameraBrand: detail.cameraBrand || previous?.cameraBrand,
@@ -493,8 +515,8 @@ export function toViewCameraDetail(raw, previous) {
     ...view,
     fps: detail.fps ?? view.fps,
     remark: detail.remark ?? '',
-    towerDeviceCode: detail.towerDeviceCode ?? view._raw?.towerDeviceCode ?? '',
-    towerChannelCode: detail.towerChannelCode ?? view._raw?.towerChannelCode ?? '',
+    towerDeviceCode,
+    towerChannelCode,
     passwordConfigured: detail.passwordConfigured,
     streamType: detail.streamType || view.streamType,
     channels: Array.isArray(detail.channels) ? detail.channels : view.channels,

@@ -319,7 +319,6 @@
       </el-form>
       <template #footer>
         <el-button @click="showCreateModal = false">取消</el-button>
-        <el-button :loading="testingConnection" @click="handleTestConnection">测试连通性</el-button>
         <el-button type="primary" :icon="Plus" :loading="loading" @click="handleCreateSubmit">
           {{ editingCameraId ? '保存修改' : '保存视频终端' }}
         </el-button>
@@ -361,7 +360,14 @@
             <div class="detail-grid">
               <div v-for="item in detailAccessRows" :key="item.label" class="detail-row">
                 <span>{{ item.label }}</span>
-                <strong>{{ item.value }}</strong>
+                <el-tooltip
+                  :content="String(item.value)"
+                  placement="top"
+                  :show-after="200"
+                  :disabled="!item.tooltip"
+                >
+                  <strong class="detail-row-value">{{ item.value }}</strong>
+                </el-tooltip>
               </div>
             </div>
           </section>
@@ -374,7 +380,14 @@
             <div class="detail-grid">
               <div v-for="item in detailChannelRows" :key="item.label" class="detail-row">
                 <span>{{ item.label }}</span>
-                <strong>{{ item.value }}</strong>
+                <el-tooltip
+                  :content="String(item.value)"
+                  placement="top"
+                  :show-after="200"
+                  :disabled="!item.tooltip"
+                >
+                  <strong class="detail-row-value">{{ item.value }}</strong>
+                </el-tooltip>
               </div>
             </div>
           </section>
@@ -429,7 +442,6 @@ import {
   deleteCamera,
   getCameraDetail,
   getCameraList,
-  testCameraConnection,
   updateCamera,
 } from '@/api/edgeNode'
 import {
@@ -449,7 +461,6 @@ import {
   normalizeAccessProtocol,
   normalizeVideoStatus,
   toApiCameraCreatePayload,
-  toApiCameraTestPayload,
   toApiCameraUpdatePayload,
 } from '@/utils/videoTerminal.js'
 
@@ -457,7 +468,6 @@ const tableHeight = useTableHeight(259)
 const { cameraStreams, setCameraStreams, refreshEdgeData } = useEdgeNodeStore()
 
 const loading = ref(false)
-const testingConnection = ref(false)
 const keyword = ref('')
 const protocolFilter = ref('all')
 const statusFilter = ref('all')
@@ -535,7 +545,11 @@ const detailAccessRows = computed(() => {
     { label: '服务端口', value: String(camera.port || '--') },
     { label: '用户名', value: camera.username || camera.accessConfig?.username || '未配置' },
     { label: '密码', value: passwordText },
-    { label: '流地址 / SDK 地址', value: camera.rtspUrl || '未配置' },
+    {
+      label: '流地址 / SDK 地址',
+      value: camera.rtspUrl || '未配置',
+      tooltip: Boolean(camera.rtspUrl),
+    },
     { label: '备注', value: camera.remark || '无' },
   ]
 })
@@ -550,8 +564,16 @@ const detailChannelRows = computed(() => {
     { label: '通道编号', value: channel?.channelNumber || camera.channelNo || camera.accessConfig?.channelNo || '--' },
     { label: '通道状态', value: channel?.channelStatus || (normalizeVideoStatus(camera.status) === 'online' ? '已登记' : '待验证') },
     { label: '码流类型', value: streamMode },
-    { label: '铁塔设备编码', value: camera.towerDeviceCode || '--' },
-    { label: '铁塔通道编码', value: camera.towerChannelCode || '--' },
+    {
+      label: '铁塔设备编码',
+      value: camera.towerDeviceCode || camera._raw?.towerDeviceCode || '--',
+      tooltip: Boolean(camera.towerDeviceCode || camera._raw?.towerDeviceCode),
+    },
+    {
+      label: '铁塔通道编码',
+      value: camera.towerChannelCode || camera._raw?.towerChannelCode || '--',
+      tooltip: Boolean(camera.towerChannelCode || camera._raw?.towerChannelCode),
+    },
   ]
 })
 
@@ -658,9 +680,8 @@ async function openEditModal(camera) {
       break
   }
   form.config = config
-  // 铁塔视联平台编码（详情接口已脱敏，用 _raw 里的完整值回填）
-  form.towerDeviceCode = raw.towerDeviceCode ?? source.towerDeviceCode ?? ''
-  form.towerChannelCode = raw.towerChannelCode ?? source.towerChannelCode ?? ''
+  form.towerDeviceCode = source.towerDeviceCode || raw.towerDeviceCode || ''
+  form.towerChannelCode = source.towerChannelCode || raw.towerChannelCode || ''
   formError.value = ''
   showCreateModal.value = true
 }
@@ -772,23 +793,6 @@ async function handleCreateSubmit() {
     /* request 拦截器已提示 */
   } finally {
     loading.value = false
-  }
-}
-
-async function handleTestConnection() {
-  const error = validateForm()
-  if (error) {
-    formError.value = error
-    return
-  }
-  testingConnection.value = true
-  try {
-    const res = await testCameraConnection(toApiCameraTestPayload(form))
-    ElMessage.success(res?.data || res?.msg || '连通性测试成功')
-  } catch {
-    /* request 拦截器已提示 */
-  } finally {
-    testingConnection.value = false
   }
 }
 
@@ -1020,13 +1024,21 @@ onMounted(() => {
   font-size: 12px;
 }
 
-.detail-row strong {
+.detail-row strong,
+.detail-row-value {
+  display: block;
   overflow: hidden;
   color: #0f172a;
   font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.detail-row :deep(.el-tooltip__trigger) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .algorithm-list {
