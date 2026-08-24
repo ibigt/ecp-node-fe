@@ -3020,7 +3020,7 @@
 |&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）||false|string||
 |&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时||false|string||
 |&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 20~100||false|integer(int32)||
 
 
 **响应状态**:
@@ -3107,7 +3107,7 @@
 |&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）||false|string||
 |&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时||false|string||
 |&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）||false|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95||false|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 20~100||false|integer(int32)||
 |&emsp;&emsp;id|绑定方案 ID（必填）||false|string||
 
 
@@ -3338,7 +3338,7 @@
 |&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;detectionEndTime|每日检测结束时间（HH:mm）|string||
 |&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatMode|提醒方式：once 仅首次报警 / periodic 按周期重新计时|string||
 |&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;repeatIntervalDays|周期模式的刷新周期（天）|integer(int32)||
-|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 30~95|integer(int32)||
+|&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;confidence|置信度阈值（%），取值 20~100|integer(int32)||
 |&emsp;&emsp;total||integer(int64)||
 |&emsp;&emsp;size||integer(int64)||
 |&emsp;&emsp;current||integer(int64)||

@@ -530,6 +530,13 @@ function alarmBorderColor(level) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  grid-template-columns: 7fr 3fr;
+}
+
+@media (max-width: 1024px) {
+  .home-main {
+    grid-template-columns: 1fr;
+  }
 }
 
 .home-main > * {

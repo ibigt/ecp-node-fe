@@ -243,80 +243,7 @@
         </div>
       </div>
 
-      <div v-else class="wizard-pane">
-        <div class="ms-panel policy-card">
-          <div class="ms-section-title">
-            <el-icon :size="16" style="color: #2563eb"><Clock /></el-icon>
-            告警时序
-          </div>
-          <el-form label-position="top">
-            <div class="policy-grid">
-              <el-form-item label="连续满足时长（分钟）">
-                <el-input-number
-                  v-model="draft.timing.confirmDurationMinutes"
-                  :min="1"
-                  controls-position="right"
-                  style="width: 100%"
-                />
-                <div class="field-hint">目标持续满足条件达到此时长后，才建立一条告警事件。</div>
-              </el-form-item>
-              <el-form-item label="每日检测时间">
-                <div class="detection-time-row">
-                  <el-time-picker
-                    v-model="draft.timing.detectionStartTime"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="开始时间"
-                    :clearable="false"
-                  />
-                  <span>至</span>
-                  <el-time-picker
-                    v-model="draft.timing.detectionEndTime"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="结束时间"
-                    :clearable="false"
-                  />
-                </div>
-                <div class="field-hint">仅在该时段抽帧送检，支持跨夜。</div>
-              </el-form-item>
-            </div>
-            <el-form-item label="持续事件提醒方式">
-              <div class="radio-row">
-                <label
-                  class="radio-card"
-                  :class="{ selected: draft.timing.repeatMode === 'once' }"
-                  @click="draft.timing.repeatMode = 'once'"
-                >
-                  <el-radio v-model="draft.timing.repeatMode" value="once">仅首次报警</el-radio>
-                  <small>同一目标达到持续时长后报警一次，消失解除后重新武装。</small>
-                </label>
-                <label
-                  class="radio-card"
-                  :class="{ selected: draft.timing.repeatMode === 'periodic' }"
-                  @click="draft.timing.repeatMode = 'periodic'"
-                >
-                  <el-radio v-model="draft.timing.repeatMode" value="periodic">按周期重复提醒</el-radio>
-                  <small>周期到期后重新计时，满足持续时长后再次报警。</small>
-                </label>
-              </div>
-            </el-form-item>
-            <el-form-item v-if="draft.timing.repeatMode === 'periodic'" label="周期刷新时间">
-              <div class="period-row">
-                <el-input-number
-                  v-model="draft.timing.repeatIntervalDays"
-                  :min="1"
-                  controls-position="right"
-                  style="width: 140px"
-                />
-                <span class="period-unit">天</span>
-              </div>
-            </el-form-item>
-            <el-form-item :label="`置信度阈值（${draft.timing.confidence}%）`">
-              <el-slider v-model="draft.timing.confidence" :min="30" :max="95" />
-            </el-form-item>
-          </el-form>
-        </div>
+      <div v-else-if="wizardStep === 2" class="wizard-pane">
         <div class="ms-panel fence-card">
           <div class="fence-card-header">
             <div>
@@ -368,10 +295,86 @@
         </div>
       </div>
 
+      <div v-else class="wizard-pane">
+        <div class="ms-panel policy-card">
+          <div class="ms-section-title">
+            <el-icon :size="16" style="color: #2563eb"><Clock /></el-icon>
+            告警时序
+          </div>
+          <el-form label-position="top">
+            <div class="policy-grid">
+              <el-form-item label="连续满足时长（分钟）">
+                <el-input-number
+                  v-model="draft.timing.confirmDurationMinutes"
+                  :min="1"
+                  controls-position="right"
+                  style="width: 100%"
+                />
+                <div class="field-hint">目标持续满足条件达到此时长后，才建立一条告警事件。</div>
+              </el-form-item>
+              <el-form-item label="每日检测时间">
+                <div class="detection-time-row">
+                  <el-time-picker
+                    v-model="draft.timing.detectionStartTime"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    placeholder="开始时间"
+                    :clearable="false"
+                  />
+                  <span>至</span>
+                  <el-time-picker
+                    v-model="draft.timing.detectionEndTime"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    placeholder="结束时间"
+                    :clearable="false"
+                  />
+                </div>
+                <div class="field-hint">仅在该时段抽帧送检，支持跨夜。</div>
+              </el-form-item>
+            </div>
+            <el-form-item label="持续事件提醒方式">
+              <div class="radio-row">
+                <label
+                  class="radio-card"
+                  :class="{ selected: draft.timing.repeatMode === 'periodic' }"
+                  @click="draft.timing.repeatMode = 'periodic'"
+                >
+                  <el-radio v-model="draft.timing.repeatMode" value="periodic">按周期重复提醒</el-radio>
+                  <small>周期到期后重新计时，满足持续时长后再次报警。</small>
+                </label>
+                <label
+                  class="radio-card"
+                  :class="{ selected: draft.timing.repeatMode === 'once' }"
+                  @click="draft.timing.repeatMode = 'once'"
+                >
+                  <el-radio v-model="draft.timing.repeatMode" value="once">仅首次报警</el-radio>
+                  <small>同一目标达到持续时长后报警一次，消失解除后重新武装。</small>
+                </label>
+              </div>
+            </el-form-item>
+            <el-form-item v-if="draft.timing.repeatMode === 'periodic'" label="周期刷新时间">
+              <div class="period-row">
+                <el-input-number
+                  v-model="draft.timing.repeatIntervalDays"
+                  :min="1"
+                  controls-position="right"
+                  style="width: 140px"
+                />
+                <span class="period-unit">天</span>
+              </div>
+            </el-form-item>
+            <el-form-item :label="`置信度阈值（${draft.timing.confidence}%）`">
+              <el-slider v-model="draft.timing.confidence" :min="20" :max="100" />
+            </el-form-item>
+          </el-form>
+        </div>
+      </div>
+
       <template #footer>
         <el-button @click="modalVisible = false">取消</el-button>
         <el-button v-if="wizardStep > 0" @click="wizardStep -= 1">上一步</el-button>
-        <el-button v-if="wizardStep < 2" type="primary" @click="handleNext">下一步</el-button>
+        <el-button v-if="wizardStep < 3" type="primary" @click="handleNext">下一步</el-button>
         <el-button v-else type="primary" :loading="saving" @click="handleSave">保存绑定方案</el-button>
       </template>
     </el-dialog>
@@ -410,11 +413,11 @@ import {
   toViewBindingOverview,
 } from '@/api/edgeNode/adapters.js'
 
-const wizardLabels = ['选择视频终端', '选择算法', '配置策略']
+const wizardLabels = ['选择视频终端', '选择算法', '电子围栏', '配置策略']
 
 const DEFAULT_TIMING = {
   confirmDurationMinutes: 3,
-  repeatMode: 'once',
+  repeatMode: 'periodic',
   repeatIntervalDays: 1,
   detectionStartTime: '00:00',
   detectionEndTime: '23:59',
@@ -689,28 +692,9 @@ function getBindingConflicts(candidate, excludedId = '') {
   return conflicts
 }
 
-function getStepErrors() {
-  if (wizardStep.value === 0) {
-    return [
-      ...(draft.value.name.trim() ? [] : ['请先填写绑定方案名称']),
-      ...(draft.value.cameraIds.length > 0 ? [] : ['至少选择一个视频终端']),
-    ]
-  }
-  if (wizardStep.value === 1) {
-    return draft.value.algorithmIds.length > 0 ? [] : ['至少选择一个算法']
-  }
-  return validateDraft(draft.value).errors
-}
-
-function validateDraft(candidate) {
+function getFenceErrors(candidate = draft.value) {
   const normalized = normalizeBinding(candidate)
   const errors = []
-
-  if (!normalized.name.trim()) errors.push('请填写绑定方案名称')
-  if (normalized.algorithmIds.length === 0) errors.push('至少选择一个算法')
-  if (normalized.cameraIds.length === 0) errors.push('至少选择一个视频终端')
-  if (normalized.algorithmIds.some((id) => !getAlgorithm(id))) errors.push('绑定方案包含已删除的算法，请重新选择')
-  if (normalized.cameraIds.some((id) => !getCamera(id))) errors.push('绑定方案包含已删除的视频终端，请重新选择')
   const expectedFenceCount = normalized.algorithmIds.length * normalized.cameraIds.length
   if (normalized.fences.length !== expectedFenceCount) {
     errors.push(`每个摄像头 × 算法组合都需要电子围栏，共需配置 ${expectedFenceCount} 个`)
@@ -722,7 +706,12 @@ function validateDraft(candidate) {
       )
     }
   }
+  return errors
+}
 
+function getTimingErrors(candidate = draft.value) {
+  const normalized = normalizeBinding(candidate)
+  const errors = []
   if (!Number.isInteger(Number(normalized.timing.confirmDurationMinutes)) || Number(normalized.timing.confirmDurationMinutes) < 1) {
     errors.push('连续满足时长至少为 1 分钟')
   }
@@ -737,10 +726,10 @@ function validateDraft(candidate) {
   }
   if (
     !Number.isFinite(Number(normalized.timing.confidence)) ||
-    Number(normalized.timing.confidence) < 30 ||
-    Number(normalized.timing.confidence) > 95
+    Number(normalized.timing.confidence) < 20 ||
+    Number(normalized.timing.confidence) > 100
   ) {
-    errors.push('置信度阈值必须在 30% 到 95% 之间')
+    errors.push('置信度阈值必须在 20% 到 100% 之间')
   }
   if (
     normalized.timing.repeatMode === 'periodic' &&
@@ -748,6 +737,36 @@ function validateDraft(candidate) {
   ) {
     errors.push('周期刷新时间至少为 1 天')
   }
+  return errors
+}
+
+function getStepErrors() {
+  if (wizardStep.value === 0) {
+    return [
+      ...(draft.value.name.trim() ? [] : ['请先填写绑定方案名称']),
+      ...(draft.value.cameraIds.length > 0 ? [] : ['至少选择一个视频终端']),
+    ]
+  }
+  if (wizardStep.value === 1) {
+    return draft.value.algorithmIds.length > 0 ? [] : ['至少选择一个算法']
+  }
+  if (wizardStep.value === 2) {
+    return getFenceErrors()
+  }
+  return getTimingErrors()
+}
+
+function validateDraft(candidate) {
+  const normalized = normalizeBinding(candidate)
+  const errors = []
+
+  if (!normalized.name.trim()) errors.push('请填写绑定方案名称')
+  if (normalized.algorithmIds.length === 0) errors.push('至少选择一个算法')
+  if (normalized.cameraIds.length === 0) errors.push('至少选择一个视频终端')
+  if (normalized.algorithmIds.some((id) => !getAlgorithm(id))) errors.push('绑定方案包含已删除的算法，请重新选择')
+  if (normalized.cameraIds.some((id) => !getCamera(id))) errors.push('绑定方案包含已删除的视频终端，请重新选择')
+  errors.push(...getFenceErrors(normalized))
+  errors.push(...getTimingErrors(normalized))
 
   const conflicts = getBindingConflicts(normalized, normalized.id)
   if (conflicts.length > 0) {
@@ -766,7 +785,7 @@ function handleNext() {
     ElMessage.warning(errors[0])
     return
   }
-  wizardStep.value = Math.min(2, wizardStep.value + 1)
+  wizardStep.value = Math.min(3, wizardStep.value + 1)
   if (wizardStep.value === 2) syncDraftFences()
 }
 
@@ -1080,9 +1099,9 @@ onMounted(() => {
 }
 
 .wizard-step i {
-  width: 68px;
+  width: 40px;
   height: 1px;
-  margin: 0 12px;
+  margin: 0 10px;
   background: #e2e8f0;
 }
 
