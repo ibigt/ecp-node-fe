@@ -1286,8 +1286,8 @@ export function toViewBinding(binding = {}) {
         }))
       : [],
     timing: {
-      confirmDurationMinutes:
-        binding.timing?.confirmDurationMinutes ?? binding.timing?.confirmDurationSeconds ?? 3,
+      confirmDurationSeconds:
+        binding.timing?.confirmDurationSeconds ?? binding.timing?.confirmDurationMinutes ?? 3,
       repeatMode: binding.timing?.repeatMode || 'periodic',
       repeatIntervalDays:
         binding.timing?.repeatIntervalDays ?? binding.timing?.repeatIntervalValue ?? 1,
@@ -1314,7 +1314,7 @@ export function toApiBinding(binding = {}) {
         }))
       : [],
     timing: {
-      confirmDurationMinutes: Number(binding.timing?.confirmDurationMinutes) || 1,
+      confirmDurationSeconds: Number(binding.timing?.confirmDurationSeconds) || 3,
       repeatMode: binding.timing?.repeatMode || 'periodic',
       repeatIntervalDays: Number(binding.timing?.repeatIntervalDays) || 1,
       detectionStartTime: binding.timing?.detectionStartTime || '00:00',

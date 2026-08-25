@@ -303,9 +303,9 @@
           </div>
           <el-form label-position="top">
             <div class="policy-grid">
-              <el-form-item label="连续满足时长（分钟）">
+              <el-form-item label="连续满足时长（秒）">
                 <el-input-number
-                  v-model="draft.timing.confirmDurationMinutes"
+                  v-model="draft.timing.confirmDurationSeconds"
                   :min="1"
                   controls-position="right"
                   style="width: 100%"
@@ -416,7 +416,7 @@ import {
 const wizardLabels = ['选择视频终端', '选择算法', '电子围栏', '配置策略']
 
 const DEFAULT_TIMING = {
-  confirmDurationMinutes: 3,
+  confirmDurationSeconds: 3,
   repeatMode: 'periodic',
   repeatIntervalDays: 1,
   detectionStartTime: '00:00',
@@ -712,8 +712,8 @@ function getFenceErrors(candidate = draft.value) {
 function getTimingErrors(candidate = draft.value) {
   const normalized = normalizeBinding(candidate)
   const errors = []
-  if (!Number.isInteger(Number(normalized.timing.confirmDurationMinutes)) || Number(normalized.timing.confirmDurationMinutes) < 1) {
-    errors.push('连续满足时长至少为 1 分钟')
+  if (!Number.isInteger(Number(normalized.timing.confirmDurationSeconds)) || Number(normalized.timing.confirmDurationSeconds) < 1) {
+    errors.push('连续满足时长至少为 1 秒')
   }
   const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/
   if (
