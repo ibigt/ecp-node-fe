@@ -21,6 +21,7 @@ export const sidebarStaticMenus = [
       { id: 'ai-algorithms', menuKey: 'ai-algorithms', name: '算法管理', path: '/ai/algorithms', type: 'menu', icon: 'SetUp' },
       { id: 'ai-models', menuKey: 'ai-models', name: '模型服务', path: '/ai/models', type: 'menu', icon: 'Cpu', hidden: true },
       { id: 'ai-analysis', menuKey: 'ai-analysis', name: '手动解析', path: '/ai/analysis', type: 'menu', icon: 'Picture' },
+      { id: 'ai-face-libraries', menuKey: 'ai-face-libraries', name: '人脸库', path: '/ai/face-libraries', type: 'menu', icon: 'Collection' },
     ],
   },
   {

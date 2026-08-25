@@ -164,3 +164,78 @@ export function getManualRecordDetail(id) {
 export function confirmManualRecord(data) {
   return request({ url: '/api/ai/manual/records/confirm', method: 'post', data })
 }
+
+/** 人脸库统计 */
+export function getFaceLibraryOverview() {
+  return request({ url: '/api/ai/face-libraries/overview', method: 'post' })
+}
+
+/** 人脸库分页列表 */
+export function getFaceLibraryList(data) {
+  return request({ url: '/api/ai/face-libraries/list', method: 'post', data })
+}
+
+/** 新建人脸库 */
+export function createFaceLibrary(data) {
+  return request({ url: '/api/ai/face-libraries/create', method: 'post', data })
+}
+
+/** 修改人脸库 */
+export function updateFaceLibrary(data) {
+  return request({ url: '/api/ai/face-libraries/update', method: 'post', data })
+}
+
+/** 启用或停用人脸库 */
+export function updateFaceLibraryStatus(data) {
+  return request({ url: '/api/ai/face-libraries/status', method: 'post', data })
+}
+
+/** 删除人脸库 */
+export function deleteFaceLibrary(id) {
+  return request({ url: '/api/ai/face-libraries/delete', method: 'post', data: { id } })
+}
+
+/** 人脸库人员分页列表 */
+export function getFacePersonList(data) {
+  return request({ url: '/api/ai/face-persons/list', method: 'post', data })
+}
+
+/** 人员详情及缩略图 */
+export function getFacePersonDetail(id) {
+  return request({ url: '/api/ai/face-persons/detail', method: 'post', data: { id } })
+}
+
+/** 录入人员（multipart，含上传/摄像头照片） */
+export function createFacePerson(data) {
+  return request({
+    url: '/api/ai/face-persons/create',
+    method: 'post',
+    data,
+    timeout: 120000,
+  })
+}
+
+/** 修改人员（multipart，含保留照片和新增照片） */
+export function updateFacePerson(data) {
+  return request({
+    url: '/api/ai/face-persons/update',
+    method: 'post',
+    data,
+    timeout: 120000,
+  })
+}
+
+/** 批量删除人员 */
+export function batchDeleteFacePersons(data) {
+  return request({ url: '/api/ai/face-persons/batch-delete', method: 'post', data })
+}
+
+/** 获取人脸照片原图 */
+export function fetchFaceSampleImage(id) {
+  return request({
+    url: '/api/ai/face-persons/sample/image',
+    method: 'post',
+    data: { id },
+    responseType: 'blob',
+  })
+}

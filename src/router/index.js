@@ -53,6 +53,12 @@ const routes = [
         meta: { title: '手动解析', breadcrumb: [{ label: 'AI管理' }, { label: '手动解析' }] },
       },
       {
+        path: 'ai/face-libraries',
+        name: 'FaceLibraries',
+        component: () => import('../views/edgeNode/ai/FaceLibraries.vue'),
+        meta: { title: '人脸库', breadcrumb: [{ label: 'AI管理' }, { label: '人脸库' }] },
+      },
+      {
         path: 'terminal',
         redirect: '/terminal/video',
       },
