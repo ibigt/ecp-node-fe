@@ -1276,6 +1276,7 @@ export function toViewBinding(binding = {}) {
     enabled: binding.enabled !== false,
     algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
     cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    faceLibraryIds: Array.isArray(binding.faceLibraryIds) ? [...binding.faceLibraryIds] : [],
     fences: Array.isArray(binding.fences)
       ? binding.fences.map((fence) => ({
           cameraId: fence.cameraId || '',
@@ -1304,6 +1305,7 @@ export function toApiBinding(binding = {}) {
     enabled: binding.enabled !== false,
     algorithmIds: Array.isArray(binding.algorithmIds) ? [...binding.algorithmIds] : [],
     cameraIds: Array.isArray(binding.cameraIds) ? [...binding.cameraIds] : [],
+    faceLibraryIds: Array.isArray(binding.faceLibraryIds) ? [...binding.faceLibraryIds] : [],
     fences: Array.isArray(binding.fences)
       ? binding.fences.map((fence) => ({
           cameraId: fence.cameraId,

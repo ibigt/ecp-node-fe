@@ -96,6 +96,12 @@
                   </span>
                 </div>
                 <small>共 {{ binding.algorithmIds.length }} 个算法</small>
+                <div v-if="binding.faceLibraryIds.length" class="bound-face-libraries">
+                  <span>人脸库：</span>
+                  <b v-for="id in binding.faceLibraryIds" :key="id">
+                    {{ getFaceLibrary(id)?.name || `${id}（已删除）` }}
+                  </b>
+                </div>
               </div>
               <div class="binding-column">
                 <span class="binding-column-label">视频终端</span>
@@ -224,6 +230,31 @@
               <span class="option-body">
                 <strong>{{ algorithm.name }}</strong>
               </span>
+            </label>
+          </div>
+        </div>
+        <div v-if="faceAlgorithmSelected" class="selection-card face-library-selection">
+          <div class="selection-header">
+            <div>
+              <div class="selection-title">绑定人脸库 <em>必选</em></div>
+              <div class="selection-hint">人脸识别只会比对当前方案绑定的人脸库，可以同时选择多个。</div>
+            </div>
+            <span class="count-badge">已选 {{ draft.faceLibraryIds.length }} 个</span>
+          </div>
+          <div v-if="faceLibrariesLoading" class="pane-empty">正在加载人脸库...</div>
+          <div v-else-if="selectableFaceLibraries.length === 0" class="pane-empty">暂无已启用的人脸库，请先在人脸库页面新建并启用。</div>
+          <div v-else class="face-library-options">
+            <label
+              v-for="library in selectableFaceLibraries"
+              :key="library.id"
+              class="face-library-option"
+              :class="{ selected: draft.faceLibraryIds.includes(library.id) }"
+            >
+              <el-checkbox
+                :model-value="draft.faceLibraryIds.includes(library.id)"
+                @change="() => toggleSelection('faceLibraryIds', library.id)"
+              />
+              <span><strong>{{ library.name }}</strong><small>{{ library.personCount }} 名可用人员</small></span>
             </label>
           </div>
         </div>
@@ -400,6 +431,7 @@ import {
   getBindingCameraOptions,
   getBindingOverview,
   getBindingList,
+  getFaceLibraryList,
   createBinding,
   updateBinding,
   updateBindingStatus,
@@ -428,10 +460,12 @@ const searchKeyword = ref('')
 const statusFilter = ref('enabled')
 const algorithms = ref([])
 const cameras = ref([])
+const faceLibraries = ref([])
 const bindings = ref([])
 const overviewStats = ref(toViewBindingOverview())
 const algorithmsLoading = ref(false)
 const camerasLoading = ref(false)
+const faceLibrariesLoading = ref(false)
 const listLoading = ref(false)
 const saving = ref(false)
 const pagination = ref({ current: 1, size: 10, total: 0 })
@@ -453,6 +487,7 @@ function createEmptyDraft() {
     enabled: true,
     algorithmIds: [],
     cameraIds: [],
+    faceLibraryIds: [],
     fences: [],
     timing: deepClone(DEFAULT_TIMING),
   }
@@ -472,6 +507,22 @@ function getAlgorithm(id) {
 function getCamera(id) {
   return cameras.value.find((item) => item.id === id)
 }
+
+function getFaceLibrary(id) {
+  return faceLibraries.value.find((item) => item.id === id)
+}
+
+function isFaceAlgorithm(algorithm) {
+  const signature = `${algorithm?.id || ''} ${algorithm?.name || ''}`.toLowerCase()
+  return signature.includes('人脸') || signature.includes('face')
+}
+
+const faceAlgorithmSelected = computed(() =>
+  draft.value.algorithmIds.some((id) => isFaceAlgorithm(getAlgorithm(id))),
+)
+const selectableFaceLibraries = computed(() =>
+  faceLibraries.value.filter((item) => item.enabled !== false),
+)
 
 const hasActiveFilters = computed(
   () => Boolean(searchKeyword.value.trim()) || statusFilter.value !== 'enabled',
@@ -547,6 +598,22 @@ async function fetchCameras() {
   }
 }
 
+async function fetchFaceLibraries() {
+  faceLibrariesLoading.value = true
+  try {
+    const res = await getFaceLibraryList({ current: 1, size: 200 })
+    const page = res?.data || {}
+    faceLibraries.value = (Array.isArray(page.records) ? page.records : []).map((item) => ({
+      ...item,
+      personCount: Math.max(0, Number(item.personCount) || 0),
+    }))
+  } catch {
+    faceLibraries.value = []
+  } finally {
+    faceLibrariesLoading.value = false
+  }
+}
+
 async function fetchBindings() {
   listLoading.value = true
   try {
@@ -594,6 +661,9 @@ function openEditModal(binding) {
 function toggleSelection(field, id) {
   const current = draft.value[field] || []
   draft.value[field] = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+  if (field === 'algorithmIds' && !draft.value.algorithmIds.some((algorithmId) => isFaceAlgorithm(getAlgorithm(algorithmId)))) {
+    draft.value.faceLibraryIds = []
+  }
   syncDraftFences()
 }
 
@@ -748,7 +818,9 @@ function getStepErrors() {
     ]
   }
   if (wizardStep.value === 1) {
-    return draft.value.algorithmIds.length > 0 ? [] : ['至少选择一个算法']
+    if (draft.value.algorithmIds.length === 0) return ['至少选择一个算法']
+    if (faceAlgorithmSelected.value && draft.value.faceLibraryIds.length === 0) return ['选择人脸识别算法时，至少绑定一个人脸库']
+    return []
   }
   if (wizardStep.value === 2) {
     return getFenceErrors()
@@ -764,6 +836,10 @@ function validateDraft(candidate) {
   if (normalized.algorithmIds.length === 0) errors.push('至少选择一个算法')
   if (normalized.cameraIds.length === 0) errors.push('至少选择一个视频终端')
   if (normalized.algorithmIds.some((id) => !getAlgorithm(id))) errors.push('绑定方案包含已删除的算法，请重新选择')
+  if (normalized.algorithmIds.some((id) => isFaceAlgorithm(getAlgorithm(id))) && normalized.faceLibraryIds.length === 0) {
+    errors.push('选择人脸识别算法时，至少绑定一个人脸库')
+  }
+  if (normalized.faceLibraryIds.some((id) => !getFaceLibrary(id) || getFaceLibrary(id)?.enabled === false)) errors.push('绑定方案包含已删除或已停用的人脸库，请重新选择')
   if (normalized.cameraIds.some((id) => !getCamera(id))) errors.push('绑定方案包含已删除的视频终端，请重新选择')
   errors.push(...getFenceErrors(normalized))
   errors.push(...getTimingErrors(normalized))
@@ -865,6 +941,7 @@ onMounted(() => {
   fetchOverview()
   fetchAlgorithms()
   fetchCameras()
+  fetchFaceLibraries()
   fetchBindings()
 })
 </script>
@@ -1315,6 +1392,74 @@ onMounted(() => {
 
 .wizard-alert {
   margin-top: 4px;
+}
+
+.face-library-selection {
+  margin-top: 12px;
+  background: #f8fbff;
+}
+
+.selection-title em {
+  margin-left: 6px;
+  color: #ef4444;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.face-library-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.face-library-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.face-library-option.selected {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+}
+
+.face-library-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.face-library-option strong {
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.face-library-option small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.bound-face-libraries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.bound-face-libraries b {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ecfeff;
+  color: #0891b2;
+  font-weight: 600;
 }
 
 .combo-preview {
