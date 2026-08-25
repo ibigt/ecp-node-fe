@@ -1,15 +1,28 @@
 <template>
   <div class="ms-page face-library-page">
     <div class="ms-stat-grid face-stat-grid">
-      <div v-for="item in statItems" :key="item.label" class="ms-stat-card">
+      <div
+        v-for="item in statItems"
+        :key="item.label"
+        class="ms-stat-card face-hover-stat-card"
+        :style="{ borderTop: `3px solid ${item.color}`, '--gauge-color': item.color }"
+      >
         <div class="ms-stat-icon" :class="`ms-stat-icon--${item.type}`"><el-icon><component :is="item.icon" /></el-icon></div>
         <div><div class="ms-stat-value">{{ item.value }}</div><div class="ms-stat-label">{{ item.label }}</div><div class="ms-stat-sub">{{ item.sub }}</div></div>
       </div>
     </div>
 
-    <div class="ms-panel face-toolbar">
+    <div class="face-toolbar">
       <el-input v-model="keyword" clearable :prefix-icon="Search" placeholder="搜索人脸库名称或说明" @keyup.enter="fetchLibraries" @clear="fetchLibraries" />
-      <el-button type="primary" :icon="Plus" @click="openLibraryCreate">新建人脸库</el-button>
+      <div class="toolbar-actions">
+        <template v-if="selectedLibrary">
+          <el-button :icon="EditPen" @click="openLibraryEdit(selectedLibrary)">修改</el-button>
+          <el-button :loading="statusLoading" @click="toggleStatus(selectedLibrary)">{{ selectedLibrary.enabled ? '停用' : '启用' }}</el-button>
+          <el-button type="danger" :icon="Delete" :loading="deleteLoading" @click="removeLibrary(selectedLibrary)">删除库</el-button>
+          <el-button type="primary" :icon="UserFilled" :disabled="selectedLibrary.personCount >= 100" @click="openPersonCreate">录入人员</el-button>
+        </template>
+        <el-button type="primary" :icon="Plus" @click="openLibraryCreate">新建人脸库</el-button>
+      </div>
     </div>
 
     <div v-loading="loading" class="face-workspace">
@@ -32,12 +45,6 @@
               <div class="library-title-line"><h2>{{ selectedLibrary.name }}</h2><span class="status-tag" :class="selectedLibrary.enabled ? 'is-enabled' : 'is-disabled'">{{ selectedLibrary.enabled ? '已启用' : '已停用' }}</span></div>
               <p>{{ selectedLibrary.description || '暂无说明' }} · 更新于 {{ formatTime(selectedLibrary.updatedAtMs) }}</p>
             </div>
-            <div class="detail-actions">
-              <el-button :icon="EditPen" @click="openLibraryEdit(selectedLibrary)">修改</el-button>
-              <el-button :loading="statusLoading" @click="toggleStatus(selectedLibrary)">{{ selectedLibrary.enabled ? '停用' : '启用' }}</el-button>
-              <el-button type="danger" plain :icon="Delete" :loading="deleteLoading" @click="removeLibrary(selectedLibrary)">删除库</el-button>
-              <el-button type="primary" :icon="UserFilled" :disabled="selectedLibrary.personCount >= 100" @click="openPersonCreate">录入人员</el-button>
-            </div>
           </header>
 
           <div v-if="selectedLibrary.bindingCount" class="binding-note"><el-icon><Link /></el-icon>已被 {{ selectedLibrary.bindingCount }} 个识别方案引用</div>
@@ -45,7 +52,7 @@
             <el-input v-model="personKeyword" clearable :prefix-icon="Search" placeholder="搜索姓名、编号、部门、岗位或手机号" @keyup.enter="fetchPersons" @clear="fetchPersons" />
             <span>已录入 {{ selectedLibrary.personCount }} / 100 人</span>
           </div>
-          <div class="selection-bar"><span>已选择 <b>{{ selectedPersonIds.length }}</b> 人</span><el-button type="danger" plain :icon="Delete" :disabled="!selectedPersonIds.length" @click="deleteSelectedPersons">批量删除</el-button></div>
+          <div class="selection-bar"><span>已选择 <b>{{ selectedPersonIds.length }}</b> 人</span><el-button type="danger" :icon="Delete" :disabled="!selectedPersonIds.length" @click="deleteSelectedPersons">批量删除</el-button></div>
 
           <el-table ref="personTableRef" v-loading="personLoading" :data="persons" row-key="id" class="person-table" @selection-change="handleSelectionChange">
             <el-table-column type="selection" width="46" />
@@ -74,7 +81,7 @@
       <template #footer><el-button @click="libraryDialogVisible = false">取消</el-button><el-button type="primary" :loading="librarySaving" @click="submitLibraryForm">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="personDialogVisible" :title="editingPersonId ? '修改人员' : '录入人员'" width="1060px" class="person-dialog" destroy-on-close :close-on-click-modal="false" @closed="resetPersonForm">
+    <el-dialog v-model="personDialogVisible" :title="editingPersonId ? '修改人员' : '录入人员'" width="1060px" class="person-dialog" modal-class="person-dialog-overlay" align-center destroy-on-close :close-on-click-modal="false" @closed="resetPersonForm">
       <div class="person-editor">
         <section class="person-info-panel">
           <div class="editor-section-title">人员信息</div><p>人员编号由系统按姓名自动生成</p>
@@ -121,10 +128,10 @@ const libraries = ref([]), total = ref(0), selectedId = ref(''), keyword = ref('
 const statusLoading = ref(false), deleteLoading = ref(false)
 const selectedLibrary = computed(() => libraries.value.find(item => item.id === selectedId.value) || null)
 const statItems = computed(() => [
-  { label: '人脸库', value: overview.totalLibraries, sub: `${overview.enabledLibraries} 个已启用`, type: 'primary', icon: Collection },
-  { label: '人员', value: overview.totalPersons, sub: '已录入人员', type: 'purple', icon: User },
-  { label: '有效照片', value: overview.totalSamples, sub: '合格人脸样本', type: 'success', icon: Picture },
-  { label: '引用方案', value: overview.totalBindings, sub: '人脸识别绑定', type: 'warning', icon: Link },
+  { label: '人脸库', value: overview.totalLibraries, sub: `${overview.enabledLibraries} 个已启用`, type: 'primary', color: '#2563eb', icon: Collection },
+  { label: '人员', value: overview.totalPersons, sub: '已录入人员', type: 'purple', color: '#8b5cf6', icon: User },
+  { label: '有效照片', value: overview.totalSamples, sub: '合格人脸样本', type: 'success', color: '#10b981', icon: Picture },
+  { label: '引用方案', value: overview.totalBindings, sub: '人脸识别绑定', type: 'warning', color: '#f59e0b', icon: Link },
 ])
 
 const libraryDialogVisible = ref(false), librarySaving = ref(false), editingLibraryId = ref(''), libraryFormRef = ref(null)
@@ -188,7 +195,47 @@ onBeforeUnmount(() => { stopCamera(); releasePreview(); photoItems.value.forEach
 </script>
 
 <style scoped lang="scss">
-.face-library-page{display:flex;flex-direction:column;min-height:0}.face-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}.face-toolbar .el-input{width:min(620px,70%)}.face-workspace{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;min-height:560px}.library-list-panel,.library-detail-panel{min-width:0}.face-workspace .ms-panel+.ms-panel{margin-top:0}.list-heading,.person-toolbar,.selection-bar,.photo-editor-heading{display:flex;align-items:center;justify-content:space-between}.list-heading{padding-bottom:12px;border-bottom:1px solid #e2e8f0}.list-heading .ms-section-title{margin:0}.list-heading>span{color:#94a3b8;font-size:12px}.library-list{display:flex;flex-direction:column;gap:10px;margin-top:14px;max-height:680px;overflow:auto}.library-card{width:100%;padding:14px;border:1px solid #dbe4ef;border-radius:8px;background:#fff;text-align:left;color:#1e293b;cursor:pointer;font-family:inherit}.library-card:hover{border-color:#93c5fd}.library-card.is-active{border-color:#0ea5e9;background:#f0f9ff;box-shadow:inset 4px 0 0 #0284c7}.library-card-name{font-size:14px;font-weight:700}.library-card p{margin:6px 0 10px;color:#94a3b8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.library-card-meta{display:flex;gap:6px;color:#64748b;font-size:11px}.library-card-meta span+span:before{content:'·';margin-right:6px;color:#cbd5e1}.is-enabled{color:#059669}.is-disabled{color:#64748b}.library-card-meta i{display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:currentColor}.library-detail-panel{padding:0!important;overflow:hidden}.library-detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #e2e8f0}.library-title-line{display:flex;align-items:center;gap:9px}.library-title-line h2{margin:0;color:#0f172a;font-size:19px}.status-tag{padding:3px 8px;border-radius:999px;background:#f1f5f9;font-size:11px;font-weight:600}.status-tag.is-enabled{background:#ecfdf5}.library-detail-header p{margin:6px 0 0;color:#94a3b8;font-size:12px}.detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}.detail-actions .el-button+.el-button{margin-left:0}.binding-note{margin:14px 20px 0;padding:10px 12px;border-radius:7px;background:#eff6ff;color:#0284c7;font-size:12px}.binding-note .el-icon{margin-right:6px;vertical-align:-2px}.person-toolbar{gap:16px;padding:16px 20px}.person-toolbar .el-input{max-width:520px}.person-toolbar>span{color:#64748b;font-size:12px;white-space:nowrap}.selection-bar{margin:0 20px 12px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:7px;background:#f8fafc;color:#64748b;font-size:12px}.selection-bar b{color:#0284c7}.person-table{width:calc(100% - 40px);margin:0 20px}.person-cell{display:flex;align-items:center;gap:10px}.person-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e0f2fe;color:#0284c7;font-weight:700}.person-cell div,.stack-cell{display:flex;flex-direction:column}.person-cell strong,.stack-cell span{color:#1e293b;font-size:13px}.person-cell small,.stack-cell small{margin-top:3px;color:#94a3b8}.sample-count{color:#059669;font-weight:600}.person-pagination{display:flex;justify-content:flex-end;padding:14px 20px 18px}.dialog-hint,.person-info-panel>p,.photo-editor-heading p{margin:-5px 0 15px;color:#94a3b8;font-size:12px}.person-editor{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;min-height:520px}.person-info-panel{padding:18px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}.editor-section-title{color:#0f172a;font-size:15px;font-weight:700}.person-info-panel>p{margin:5px 0 15px}.photo-editor-panel{min-width:0}.photo-editor-heading{align-items:flex-start;margin-bottom:12px}.photo-editor-heading p{margin:5px 0 0}.photo-editor-heading>span{padding:5px 10px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:12px}.photo-editor-heading>span.is-ready{background:#ecfdf5;color:#059669}.photo-actions{display:flex;gap:8px;margin-bottom:12px}.hidden-input{display:none}.camera-box{padding:12px;margin-bottom:14px;border-radius:8px;background:#0f172a;text-align:center}.camera-box video{display:block;width:100%;height:280px;object-fit:contain;margin-bottom:10px}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.photo-card,.photo-add-card{height:158px;border:1px solid #dbe4ef;border-radius:8px;overflow:hidden;background:#fff}.photo-card img{display:block;width:100%;height:120px;object-fit:cover}.photo-card>div{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;color:#64748b;font-size:11px}.photo-add-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border-style:dashed;color:#94a3b8;cursor:pointer}.photo-add-card:hover{border-color:#38bdf8;color:#0284c7}.person-view .view-info{display:grid;grid-template-columns:1fr 1fr;gap:10px}.view-info>div{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:7px;background:#f8fafc}.view-info .wide{grid-column:1/-1}.view-info span{color:#94a3b8;font-size:11px}.view-info strong{color:#334155;font-size:13px}.view-photo-title{margin:18px 0 10px;font-weight:700}.view-photo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.view-photo-grid .el-image{width:100%;height:120px;border-radius:7px;cursor:zoom-in}.image-preview{min-height:240px;text-align:center}.image-preview img{max-width:100%;max-height:70vh;object-fit:contain}
-@media(max-width:1180px){.face-workspace{grid-template-columns:240px minmax(0,1fr)}.library-detail-header{flex-direction:column}.detail-actions{justify-content:flex-start}.person-editor{grid-template-columns:250px minmax(0,1fr)}}
-@media(max-width:760px){.face-stat-grid,.face-workspace,.person-editor{grid-template-columns:1fr}.face-toolbar,.library-detail-header{align-items:stretch;flex-direction:column}.face-toolbar .el-input{width:100%}.person-toolbar{align-items:stretch;flex-direction:column}.photo-grid{grid-template-columns:repeat(2,1fr)}}
+.face-library-page{display:flex;flex-direction:column;min-height:0}.face-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;padding:0;border:none;background:transparent}.face-toolbar .el-input{width:320px;max-width:320px;flex:none}.face-hover-stat-card{position:relative;transition:border-color .2s,box-shadow .2s,transform .2s}.face-hover-stat-card:hover{border-color:var(--gauge-color);box-shadow:0 2px 10px color-mix(in srgb,var(--gauge-color) 18%,transparent);transform:translateY(-2px)}.toolbar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px;flex-shrink:0}.toolbar-actions .el-button+.el-button{margin-left:0}.face-workspace{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;min-height:560px}.library-list-panel,.library-detail-panel{min-width:0}.face-workspace .ms-panel+.ms-panel{margin-top:0}.list-heading,.person-toolbar,.selection-bar,.photo-editor-heading{display:flex;align-items:center;justify-content:space-between}.list-heading{padding-bottom:12px;border-bottom:1px solid #e2e8f0}.list-heading .ms-section-title{margin:0}.list-heading>span{color:#94a3b8;font-size:12px}.library-list{display:flex;flex-direction:column;gap:10px;margin-top:14px;max-height:680px;overflow:auto}.library-card{width:100%;padding:14px;border:1px solid #dbe4ef;border-radius:8px;background:#fff;text-align:left;color:#1e293b;cursor:pointer;font-family:inherit}.library-card:hover{border-color:var(--shared-primary)}.library-card.is-active{border-color:var(--shared-primary);background:var(--shared-primary-light);box-shadow:inset 4px 0 0 var(--shared-primary)}.library-card-name{font-size:14px;font-weight:700}.library-card p{margin:6px 0 10px;color:#94a3b8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.library-card-meta{display:flex;gap:6px;color:#64748b;font-size:11px}.library-card-meta span+span:before{content:'·';margin-right:6px;color:#cbd5e1}.is-enabled{color:#059669}.is-disabled{color:#64748b}.library-card-meta i{display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:currentColor}.library-detail-panel{padding:0!important;overflow:hidden}.library-detail-header{padding:18px 20px;border-bottom:1px solid #e2e8f0}.library-title-line{display:flex;align-items:center;gap:9px}.library-title-line h2{margin:0;color:#0f172a;font-size:19px}.status-tag{padding:3px 8px;border-radius:999px;background:#f1f5f9;font-size:11px;font-weight:600}.status-tag.is-enabled{background:#ecfdf5}.library-detail-header p{margin:6px 0 0;color:#94a3b8;font-size:12px}.binding-note{margin:14px 20px 0;padding:10px 12px;border-radius:7px;background:#eff6ff;color:#0284c7;font-size:12px}.binding-note .el-icon{margin-right:6px;vertical-align:-2px}.person-toolbar{gap:16px;padding:16px 20px}.person-toolbar .el-input{width:320px;max-width:320px}.person-toolbar>span{color:#64748b;font-size:12px;white-space:nowrap}.selection-bar{margin:0 20px 12px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:7px;background:#f8fafc;color:#64748b;font-size:12px}.selection-bar b{color:#0284c7}.person-table{width:calc(100% - 40px);margin:0 20px}.person-cell{display:flex;align-items:center;gap:10px}.person-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e0f2fe;color:#0284c7;font-weight:700}.person-cell div,.stack-cell{display:flex;flex-direction:column}.person-cell strong,.stack-cell span{color:#1e293b;font-size:13px}.person-cell small,.stack-cell small{margin-top:3px;color:#94a3b8}.sample-count{color:#059669;font-weight:600}.person-pagination{display:flex;justify-content:flex-end;padding:14px 20px 18px}.dialog-hint,.person-info-panel>p,.photo-editor-heading p{margin:-5px 0 15px;color:#94a3b8;font-size:12px}.person-editor{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;flex:1;min-height:0;height:100%;overflow:hidden;align-items:stretch}.person-info-panel{padding:18px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;min-height:0;overflow-y:auto}.editor-section-title{color:#0f172a;font-size:15px;font-weight:700}.person-info-panel>p{margin:5px 0 15px}.photo-editor-panel{min-width:0}.photo-editor-heading{align-items:flex-start;margin-bottom:12px}.photo-editor-heading p{margin:5px 0 0}.photo-editor-heading>span{padding:5px 10px;border-radius:999px;background:#f1f5f9;color:#64748b;font-size:12px}.photo-editor-heading>span.is-ready{background:#ecfdf5;color:#059669}.photo-actions{display:flex;gap:8px;margin-bottom:12px}.hidden-input{display:none}.camera-box{padding:12px;margin-bottom:14px;border-radius:8px;background:#0f172a;text-align:center}.camera-box video{display:block;width:100%;height:min(220px,28vh);object-fit:contain;margin-bottom:10px}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.photo-card,.photo-add-card{height:158px;border:1px solid #dbe4ef;border-radius:8px;overflow:hidden;background:#fff}.photo-card img{display:block;width:100%;height:120px;object-fit:cover}.photo-card>div{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;color:#64748b;font-size:11px}.photo-add-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border-style:dashed;color:#94a3b8;cursor:pointer}.photo-add-card:hover{border-color:#38bdf8;color:#0284c7}.person-view .view-info{display:grid;grid-template-columns:1fr 1fr;gap:10px}.view-info>div{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:7px;background:#f8fafc}.view-info .wide{grid-column:1/-1}.view-info span{color:#94a3b8;font-size:11px}.view-info strong{color:#334155;font-size:13px}.view-photo-title{margin:18px 0 10px;font-weight:700}.view-photo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.view-photo-grid .el-image{width:100%;height:120px;border-radius:7px;cursor:zoom-in}.image-preview{min-height:240px;text-align:center}.image-preview img{max-width:100%;max-height:70vh;object-fit:contain}
+@media(max-width:1180px){.face-workspace{grid-template-columns:240px minmax(0,1fr)}.person-editor{grid-template-columns:250px minmax(0,1fr)}}
+@media(max-width:760px){.face-stat-grid,.face-workspace,.person-editor{grid-template-columns:1fr}.face-toolbar{align-items:stretch;flex-direction:column}.face-toolbar .el-input{width:100%;max-width:none;flex:auto}.toolbar-actions{justify-content:flex-start}.person-toolbar{align-items:stretch;flex-direction:column}.person-toolbar .el-input{width:100%;max-width:none}.photo-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<style lang="scss">
+.person-dialog-overlay {
+  overflow: hidden !important;
+}
+.person-dialog-overlay .el-overlay-dialog {
+  overflow: hidden !important;
+}
+.el-dialog.person-dialog {
+  overflow: hidden !important;
+  max-height: calc(100vh - var(--navbar-h, 60px) - 32px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin: auto !important;
+}
+.el-dialog.person-dialog .el-dialog__header,
+.el-dialog.person-dialog .el-dialog__footer {
+  flex-shrink: 0;
+}
+.el-dialog.person-dialog .el-dialog__body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.el-dialog.person-dialog .person-editor {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+}
+.el-dialog.person-dialog .person-info-panel {
+  min-height: 0 !important;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+}
 </style>

@@ -117,37 +117,41 @@
     background-color: #ffffff !important;
 }
 
-/* 成功按钮 */
-[class*="-subapp-active"] .el-button--success {
+/* 成功 / 警告 / 危险实心按钮；plain、link、text 不能套用，否则会红底叠红字导致看不清 */
+[class*="-subapp-active"] .el-button--success:not(.is-plain):not(.is-link):not(.is-text) {
     background-color: #10b981 !important;
     border-color: #10b981 !important;
+    color: #ffffff;
 }
 
-[class*="-subapp-active"] .el-button--success:hover {
+[class*="-subapp-active"] .el-button--success:not(.is-plain):not(.is-link):not(.is-text):hover {
     background-color: #059669 !important;
     border-color: #059669 !important;
+    color: #ffffff;
 }
 
-/* 警告按钮 */
-[class*="-subapp-active"] .el-button--warning {
+[class*="-subapp-active"] .el-button--warning:not(.is-plain):not(.is-link):not(.is-text) {
     background-color: #f59e0b !important;
     border-color: #f59e0b !important;
+    color: #ffffff;
 }
 
-[class*="-subapp-active"] .el-button--warning:hover {
+[class*="-subapp-active"] .el-button--warning:not(.is-plain):not(.is-link):not(.is-text):hover {
     background-color: #d97706 !important;
     border-color: #d97706 !important;
+    color: #ffffff;
 }
 
-/* 危险按钮 */
-[class*="-subapp-active"] .el-button--danger {
+[class*="-subapp-active"] .el-button--danger:not(.is-plain):not(.is-link):not(.is-text) {
     background-color: #ef4444 !important;
     border-color: #ef4444 !important;
+    color: #ffffff;
 }
 
-[class*="-subapp-active"] .el-button--danger:hover {
+[class*="-subapp-active"] .el-button--danger:not(.is-plain):not(.is-link):not(.is-text):hover {
     background-color: #dc2626 !important;
     border-color: #dc2626 !important;
+    color: #ffffff;
 }
 
 /*
