@@ -195,6 +195,11 @@ export function deleteFaceLibrary(id) {
   return request({ url: '/api/ai/face-libraries/delete', method: 'post', data: { id } })
 }
 
+/** 将人脸库样本重新同步到识别算法 */
+export function syncFaceLibrary(id) {
+  return request({ url: '/api/ai/face-libraries/sync', method: 'post', data: { id } })
+}
+
 /** 人脸库人员分页列表 */
 export function getFacePersonList(data) {
   return request({ url: '/api/ai/face-persons/list', method: 'post', data })

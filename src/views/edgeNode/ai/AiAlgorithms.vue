@@ -337,7 +337,7 @@
               <el-form-item label="连续满足时长（秒）">
                 <el-input-number
                   v-model="draft.timing.confirmDurationSeconds"
-                  :min="1"
+                  :min="0"
                   controls-position="right"
                   style="width: 100%"
                 />
@@ -782,8 +782,8 @@ function getFenceErrors(candidate = draft.value) {
 function getTimingErrors(candidate = draft.value) {
   const normalized = normalizeBinding(candidate)
   const errors = []
-  if (!Number.isInteger(Number(normalized.timing.confirmDurationSeconds)) || Number(normalized.timing.confirmDurationSeconds) < 1) {
-    errors.push('连续满足时长至少为 1 秒')
+  if (!Number.isInteger(Number(normalized.timing.confirmDurationSeconds)) || Number(normalized.timing.confirmDurationSeconds) < 0) {
+    errors.push('连续满足时长至少为 0 秒')
   }
   const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/
   if (
