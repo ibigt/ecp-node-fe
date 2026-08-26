@@ -138,15 +138,23 @@
                 size="small"
                 class="home-terminal-select"
                 placeholder="暂无视频终端"
+                filterable
+                no-match-text="无匹配视频终端"
                 :disabled="!cameraStreams.length"
+                popper-class="home-terminal-select-dropdown"
                 aria-label="选择视频终端"
               >
                 <el-option
                   v-for="cam in cameraStreams"
                   :key="cam.id"
-                  :label="cam.name"
+                  :label="cameraOptionLabel(cam)"
                   :value="cam.id"
-                />
+                >
+                  <span class="home-terminal-option">
+                    <span class="home-terminal-option-name">{{ cam.name }}</span>
+                    <span v-if="cameraIpText(cam)" class="home-terminal-option-ip">{{ cameraIpText(cam) }}</span>
+                  </span>
+                </el-option>
               </el-select>
             </div>
           </div>
@@ -470,6 +478,15 @@ function alarmBorderColor(level) {
   return '#3b82f6'
 }
 
+function cameraIpText(cam) {
+  return cam?.ip || cam?.endpoint || ''
+}
+
+function cameraOptionLabel(cam) {
+  const ip = cameraIpText(cam)
+  return ip ? `${cam.name} ${ip}` : cam.name
+}
+
 </script>
 
 <style scoped>
@@ -587,7 +604,7 @@ function alarmBorderColor(level) {
 }
 
 .home-terminal-select {
-  width: 150px;
+  width: 280px;
 }
 
 .home-terminal-select :deep(.el-select__wrapper) {
@@ -829,5 +846,41 @@ function alarmBorderColor(level) {
 
 body:has(.cp-sidebar.is-collapsed) .home-split-overlay {
   left: 56px;
+}
+
+.home-terminal-select-dropdown {
+  min-width: 320px;
+}
+
+.home-terminal-select-dropdown .el-select-dropdown__item {
+  height: auto;
+  padding: 6px 12px;
+  line-height: 1.3;
+}
+
+.home-terminal-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-terminal-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-terminal-option-ip {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.home-terminal-select-dropdown .el-select-dropdown__item.is-selected .home-terminal-option-ip,
+.home-terminal-select-dropdown .el-select-dropdown__item.selected .home-terminal-option-ip {
+  color: inherit;
 }
 </style>
