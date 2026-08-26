@@ -1316,7 +1316,7 @@ export function toApiBinding(binding = {}) {
         }))
       : [],
     timing: {
-      confirmDurationSeconds: Number(binding.timing?.confirmDurationSeconds) || 3,
+      confirmDurationSeconds: Number(binding.timing?.confirmDurationSeconds ?? 3),
       repeatMode: binding.timing?.repeatMode || 'periodic',
       repeatIntervalDays: Number(binding.timing?.repeatIntervalDays) || 1,
       detectionStartTime: binding.timing?.detectionStartTime || '00:00',
