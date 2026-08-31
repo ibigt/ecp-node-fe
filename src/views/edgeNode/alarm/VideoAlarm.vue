@@ -129,7 +129,7 @@
                     </el-icon>
                     {{ item.isConfirmed ? '已核销' : '未核销' }}
                   </span>
-                  <span class="alarm-card-time">
+                  <span class="alarm-card-time" :title="formatTime(item.time)">
                     <el-icon :size="11"><Clock /></el-icon>
                     {{ formatTime(item.time) }}
                   </span>
@@ -612,8 +612,7 @@ const effectiveAlgorithmList = computed(() => {
 
 function formatTime(time) {
   if (!time) return '--'
-  const parts = String(time).split(' ')
-  return parts.length > 1 ? parts[1] : time
+  return String(time)
 }
 
 function getTargetCount(item) {
@@ -1113,14 +1112,22 @@ async function handleOpenDetail(item) {
   gap: 4px;
   font-size: 11px;
   color: #64748b;
+  white-space: nowrap;
 }
 
 .alarm-card-preview {
   position: relative;
-  height: 170px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   background: #0f172a;
   overflow: hidden;
 
+  :deep(.alarm-snapshot) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
 }
 
 .alarm-no-image {
