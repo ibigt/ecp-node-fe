@@ -164,11 +164,15 @@
           </div>
           <div v-else class="ms-video-preview home-video-preview">
             <img
-              v-if="selectedCam.streamUrl"
-              :src="selectedCam.streamUrl"
+              v-if="homeStreamUrl"
+              :key="homeStreamUrl"
+              :src="homeStreamUrl"
               alt="实时监测画面"
               referrerpolicy="no-referrer"
+              @load="markLiveStreamReady"
+              @error="retryLiveStream"
             />
+            <span v-if="liveStreamRetrying" class="home-stream-status">视频流连接中…</span>
             <RoiOverlay :roi="selectedCam.roi" />
             <div class="home-detect-overlay">
               <div
@@ -346,6 +350,7 @@ import { Monitor, VideoCamera, Warning, Clock, Close } from '@element-plus/icons
 import RoiOverlay from '@/components/RoiOverlay.vue'
 import SplitScreenPanel from '@/views/edgeNode/terminal/SplitScreenPanel.vue'
 import { useEdgeNodeStore, useEdgePolling } from '@/composables/useEdgeNodeStore'
+import { getCameraStreamUrl } from '@/api/edgeNode/cameras'
 
 const router = useRouter()
 
@@ -358,8 +363,17 @@ const splitScreenOpen = ref(false)
 const selectedCam = computed(
   () => cameraStreams.value.find((cam) => cam.id === selectedCamId.value) ?? cameraStreams.value[0] ?? null,
 )
+// 与算法管理页使用相同的同源 MJPEG 接口，不能直接使用列表接口中可能
+// 带有旧主机地址或 RTSP 地址的 streamUrl。
+const liveStreamRevision = ref(0)
+const liveStreamRetrying = ref(false)
+const homeStreamUrl = computed(() => {
+  const cameraId = selectedCam.value?.id
+  return cameraId ? `${getCameraStreamUrl(encodeURIComponent(cameraId))}?v=${liveStreamRevision.value}` : ''
+})
 const liveTime = ref(new Date().toLocaleTimeString())
 let liveTimer = null
+let liveStreamRetryTimer = null
 
 watch(
   cameraStreams,
@@ -374,6 +388,29 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => selectedCam.value?.id,
+  () => {
+    if (liveStreamRetryTimer) clearTimeout(liveStreamRetryTimer)
+    liveStreamRetrying.value = false
+    liveStreamRevision.value += 1
+  },
+  { immediate: true },
+)
+
+function retryLiveStream() {
+  if (liveStreamRetryTimer) return
+  liveStreamRetrying.value = true
+  liveStreamRetryTimer = setTimeout(() => {
+    liveStreamRetryTimer = null
+    liveStreamRevision.value += 1
+  }, 2000)
+}
+
+function markLiveStreamReady() {
+  liveStreamRetrying.value = false
+}
 
 function handleSplitOverlayKeydown(event) {
   if (event.key === 'Escape' && splitScreenOpen.value) {
@@ -390,6 +427,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (liveTimer) clearInterval(liveTimer)
+  if (liveStreamRetryTimer) clearTimeout(liveStreamRetryTimer)
   window.removeEventListener('keydown', handleSplitOverlayKeydown)
 })
 
@@ -624,6 +662,19 @@ function cameraOptionLabel(cam) {
   flex: 1;
   min-height: 0;
   aspect-ratio: unset;
+}
+
+.home-stream-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 12;
+  padding: 6px 10px;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  font-size: 12px;
 }
 
 .home-detect-overlay {
