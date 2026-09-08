@@ -334,14 +334,30 @@
           </div>
           <el-form label-position="top">
             <div class="policy-grid">
-              <el-form-item label="连续满足时长（秒）">
+              <el-form-item>
+                <template #label>
+                  <div class="duration-setting-label">
+                    <span>连续满足时长（秒）</span>
+                    <el-switch
+                      v-model="draft.timing.continuousConfirmationEnabled"
+                      inline-prompt
+                      active-text="开"
+                      inactive-text="关"
+                      aria-label="启用连续满足时长"
+                    />
+                  </div>
+                </template>
                 <el-input-number
                   v-model="draft.timing.confirmDurationSeconds"
                   :min="0"
+                  :disabled="!draft.timing.continuousConfirmationEnabled"
                   controls-position="right"
                   style="width: 100%"
                 />
-                <div class="field-hint">目标持续满足条件达到此时长后，才建立一条告警事件。</div>
+                <div v-if="draft.timing.continuousConfirmationEnabled" class="field-hint">
+                  目标持续满足条件达到此时长后，才建立一条告警事件。
+                </div>
+                <div v-else class="field-hint">已关闭：首个满足置信度与电子围栏条件的目标将立即报警。</div>
               </el-form-item>
               <el-form-item label="每日检测时间">
                 <div class="detection-time-row">
@@ -449,6 +465,7 @@ const wizardLabels = ['选择视频终端', '选择算法', '电子围栏', '配
 
 const DEFAULT_TIMING = {
   confirmDurationSeconds: 3,
+  continuousConfirmationEnabled: true,
   repeatMode: 'periodic',
   repeatIntervalDays: 1,
   detectionStartTime: '00:00',
@@ -1237,6 +1254,14 @@ onMounted(() => {
 
 .field-hint {
   margin-top: 6px;
+}
+
+.duration-setting-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
 }
 
 .count-badge {
