@@ -169,10 +169,11 @@ export function resolveSnapshotData(data) {
   return `data:image/jpeg;base64,${value}`
 }
 
-/** 优先 snapshotBase64（真实 list 接口），其次 snapshotData，最后才是真实路径 snapshotPath */
+/** 列表使用缩略图；详情及旧接口继续兼容 Base64 和原图路径。 */
 export function resolveAlarmSnapshot(record) {
   if (!record) return ''
   return (
+    resolveSnapshotUrl(record.thumbnailUrl) ||
     resolveSnapshotData(record.snapshotBase64) ||
     resolveSnapshotData(record.snapshotData) ||
     resolveSnapshotUrl(record.snapshotPath)

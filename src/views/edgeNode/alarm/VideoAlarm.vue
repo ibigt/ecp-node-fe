@@ -138,6 +138,7 @@
               <div v-if="getImageUrl(item)" class="alarm-card-preview">
                 <AlarmSnapshot
                   :src="getImageUrl(item)"
+                  lazy
                   alt="抓拍画面"
                   :boxes="item.detectionBoxes"
                 />
@@ -869,9 +870,12 @@ async function handleBatchConfirm() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadDeviceList(), loadAlgorithmList(), loadActiveBindings()])
-  await fetchAlarms()
-  await openAlarmFromQuery()
+  await Promise.all([
+    loadDeviceList(),
+    loadAlgorithmList(),
+    loadActiveBindings(),
+    fetchAlarms().then(openAlarmFromQuery),
+  ])
 })
 
 watch(

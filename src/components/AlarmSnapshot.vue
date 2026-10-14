@@ -19,6 +19,8 @@
       class="alarm-snapshot__image"
       :src="src"
       :alt="alt"
+      :loading="lazy ? 'lazy' : 'eager'"
+      decoding="async"
       referrerpolicy="no-referrer"
       draggable="false"
       @load="handleImageLoad"
@@ -85,6 +87,10 @@ const props = defineProps({
   src: {
     type: String,
     required: true,
+  },
+  lazy: {
+    type: Boolean,
+    default: false,
   },
   alt: {
     type: String,
