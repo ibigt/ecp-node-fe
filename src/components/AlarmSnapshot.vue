@@ -201,8 +201,13 @@ const laidOutBoxes = computed(() => {
 
 function handleImageLoad(event) {
   const image = event.currentTarget
-  imageSize.width = image.naturalWidth || DEFAULT_IMAGE_WIDTH
-  imageSize.height = image.naturalHeight || DEFAULT_IMAGE_HEIGHT
+  const width = image.naturalWidth || DEFAULT_IMAGE_WIDTH
+  const height = image.naturalHeight || DEFAULT_IMAGE_HEIGHT
+  // 缩略图沿用原有 1920 宽的叠框坐标空间，避免最小字号、标签间距和
+  // 重叠框偏移因图片缩小而改变；目标百分比坐标及图片比例保持一致。
+  const isThumbnail = /^\/api\/alarms\/[^/]+\/thumbnail(?:\?|$)/.test(props.src)
+  imageSize.width = isThumbnail ? DEFAULT_IMAGE_WIDTH : width
+  imageSize.height = isThumbnail ? height * DEFAULT_IMAGE_WIDTH / width : height
 }
 
 function resetZoom() {
