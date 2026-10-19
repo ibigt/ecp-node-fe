@@ -115,13 +115,20 @@
           <div class="photo-actions"><input ref="fileInputRef" class="hidden-input" type="file" accept="image/jpeg,image/png" multiple @change="handlePhotoFiles"><el-button :icon="UploadFilled" :disabled="photoItems.length >= 5" @click="fileInputRef?.click()">上传照片</el-button><el-button :icon="Camera" :disabled="photoItems.length >= 5" @click="toggleCamera">{{ cameraActive ? '关闭摄像头' : '本地摄像头' }}</el-button></div>
           <div v-if="cameraActive" class="camera-box"><video ref="cameraVideoRef" autoplay muted playsinline></video><el-button type="primary" :icon="Camera" @click="capturePhoto">拍摄当前画面</el-button></div>
           <div class="photo-grid">
-            <div v-for="photo in photoItems" :key="photo.key" class="photo-card"><img :src="photo.url" alt="人脸照片"><div><span>{{ photo.source === 'camera' ? '摄像头拍摄' : '本地上传' }}<i v-if="photo.enrollmentStatus" :class="`sync-${photo.enrollmentStatus}`" :title="photo.enrollmentMessage">{{ enrollmentText(photo.enrollmentStatus) }}</i></span><el-button link type="danger" @click="removePhoto(photo)">删除</el-button></div></div>
+            <div v-for="photo in photoItems" :key="photo.key" class="photo-card"><img :src="photo.url" alt="人脸照片"><div><span>{{ photo.source === 'camera' ? '摄像头拍摄' : '本地上传' }}<i v-if="photo.enrollmentStatus" :class="`sync-${photo.enrollmentStatus}`" :title="photo.enrollmentMessage">{{ enrollmentText(photo.enrollmentStatus) }}</i></span><el-button link type="danger" @click="removePhoto(photo)">删除</el-button></div><p class="photo-quality" :class="photo.qualityStatus" :title="photo.qualityReason">{{ photo.qualityStatus === 'checking' ? '检测中…' : photo.qualityReason }}<el-button v-if="photo.qualityStatus === 'error'" link type="primary" @click="retryPhoto(photo)">重试</el-button></p></div>
             <button v-if="photoItems.length < 5" type="button" class="photo-add-card" @click="fileInputRef?.click()"><el-icon><Plus /></el-icon><span>添加照片</span></button>
           </div>
-          <el-alert v-if="!photoItems.length" title="请上传照片或调用本地摄像头拍摄人脸" type="info" :closable="false" show-icon />
+          <el-alert :title="faceQualityMessage" :type="hasQualifiedFace ? 'success' : (checkingPhotos ? 'info' : 'warning')" :closable="false" show-icon role="status" aria-live="polite" />
+          <ol class="photo-requirements">
+            <li>数量要求：建议上传 3–5 张本人照片，不少于 3 张</li>
+            <li>角度要求：至少包含 1 张高清正脸照，可补充左右侧脸照片</li>
+            <li>画质要求：高清原图、对焦准确，人脸完整无遮挡，无模糊、重影</li>
+            <li>光线要求：光线均匀自然，避免逆光、暗光、强光直射；面部无明显阴影或过曝</li>
+            <li>姿态要求：不戴口罩、墨镜、帽子，可佩戴普通眼镜；表情自然，睁眼、闭嘴</li>
+          </ol>
         </section>
       </div>
-      <template #footer><el-button @click="personDialogVisible = false">取消</el-button><el-button type="primary" :loading="personSaving" @click="submitPersonForm">保存人员</el-button></template>
+      <template #footer><el-button @click="personDialogVisible = false">取消</el-button><el-button type="primary" :loading="personSaving" :disabled="!canSavePerson" @click="submitPersonForm">保存人员</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="personViewVisible" title="人员详情" width="760px" destroy-on-close>
@@ -134,6 +141,7 @@
 </template>
 
 <script setup>
+import { validateFacePhoto } from '@/utils/facePhotoQuality'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Camera, Collection, Delete, EditPen, Link, Picture, Plus, Refresh, Search, UploadFilled, User, UserFilled, View } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -171,6 +179,28 @@ const personDialogVisible = ref(false), personSaving = ref(false), editingPerson
 const personForm = reactive({ personCode: '', name: '', department: '', position: '', mobile: '', remark: '' })
 const personRules = { name: [{ required: true, message: '请输入姓名', trigger: 'blur' }], mobile: [{ pattern: /^$|^[0-9+() -]{5,32}$/, message: '手机号格式不正确', trigger: 'blur' }] }
 const photoItems = ref([])
+const checkingPhotos = computed(() => photoItems.value.some(photo => photo.qualityStatus === 'checking'))
+const hasQualifiedFace = computed(() => photoItems.value.some(photo => photo.qualityStatus === 'valid'))
+const canSavePerson = computed(() => hasQualifiedFace.value && !checkingPhotos.value && !personSaving.value)
+const faceQualityMessage = computed(() => checkingPhotos.value ? '正在检测高清正脸照，请稍候' : hasQualifiedFace.value ? '已检测到高清正脸照，可以保存' : '未检测到高清正脸照，无法保存')
+
+async function checkPhoto(key) {
+  const photo = photoItems.value.find(item => item.key === key)
+  if (!photo) return
+  try {
+    const blob = photo.file || await fetchFaceSampleImage(photo.id)
+    const result = await validateFacePhoto(blob)
+    if (!photoItems.value.includes(photo)) return
+    photo.qualityStatus = result.valid ? 'valid' : 'invalid'
+    photo.qualityReason = result.reason
+  } catch {
+    if (!photoItems.value.includes(photo)) return
+    photo.qualityStatus = 'error'
+    photo.qualityReason = '照片检测失败，请删除后重新上传或重试'
+  }
+}
+function retryPhoto(photo) { photo.qualityStatus = 'checking'; checkPhoto(photo.key) }
+
 const cameraActive = ref(false), cameraStream = ref(null), cameraVideoRef = ref(null)
 const personViewVisible = ref(false), viewDetail = reactive({ person: null, samples: [] })
 const imagePreviewVisible = ref(false), imagePreviewLoading = ref(false), imagePreviewUrl = ref('')
@@ -199,19 +229,19 @@ async function deleteSelectedPersons() { if (!selectedPersonIds.value.length) re
 function resetPersonFields() { Object.assign(personForm, { personCode: '', name: '', department: '', position: '', mobile: '', remark: '' }) }
 function openPersonCreate() { if (!selectedLibrary.value || selectedLibrary.value.personCount >= 100) return; resetPersonForm(); personDialogVisible.value = true }
 async function loadPersonDetail(id) { const res = await getFacePersonDetail(id); const detail = res?.data || {}; return { person: detail.person || null, samples: (detail.samples || []).map(sample => ({ ...sample, thumbnailUrl: thumbnailUrl(sample) })) } }
-async function openPersonEdit(row) { const detail = await loadPersonDetail(row.id); editingPersonId.value = row.id; Object.assign(personForm, { personCode: detail.person?.personCode || '', name: detail.person?.name || '', department: detail.person?.department || '', position: detail.person?.position || '', mobile: detail.person?.mobile || '', remark: detail.person?.remark || '' }); photoItems.value = detail.samples.map(sample => ({ ...sample, key: sample.id, id: sample.id, url: sample.thumbnailUrl, source: sample.source || 'upload' })); personDialogVisible.value = true }
+async function openPersonEdit(row) { const detail = await loadPersonDetail(row.id); editingPersonId.value = row.id; Object.assign(personForm, { personCode: detail.person?.personCode || '', name: detail.person?.name || '', department: detail.person?.department || '', position: detail.person?.position || '', mobile: detail.person?.mobile || '', remark: detail.person?.remark || '' }); photoItems.value = detail.samples.map(sample => ({ ...sample, key: sample.id, id: sample.id, url: sample.thumbnailUrl, source: sample.source || 'upload', qualityStatus: 'checking' })); photoItems.value.forEach(photo => checkPhoto(photo.key)); personDialogVisible.value = true }
 async function openPersonView(row) { const detail = await loadPersonDetail(row.id); viewDetail.person = detail.person; viewDetail.samples = detail.samples; personViewVisible.value = true }
 async function editFromView() { const person = viewDetail.person; personViewVisible.value = false; if (person) await openPersonEdit(person) }
 
 function handlePhotoFiles(event) { addFiles(Array.from(event.target.files || []), 'upload'); event.target.value = '' }
-function addFiles(files, source) { const remaining = 5 - photoItems.value.length; if (files.length > remaining) ElMessage.warning(`最多还能添加 ${remaining} 张照片`); files.slice(0, remaining).forEach(file => { if (!['image/jpeg', 'image/png'].includes(file.type)) { ElMessage.warning(`${file.name} 不是支持的图片格式`); return }; if (file.size > 10 * 1024 * 1024) { ElMessage.warning(`${file.name} 超过 10MB`); return }; photoItems.value.push({ key: `${Date.now()}-${Math.random()}`, file, url: URL.createObjectURL(file), source }) }) }
+function addFiles(files, source) { const remaining = 5 - photoItems.value.length; if (files.length > remaining) ElMessage.warning(`最多还能添加 ${remaining} 张照片`); files.slice(0, remaining).forEach(file => { if (!['image/jpeg', 'image/png'].includes(file.type)) { ElMessage.warning(`${file.name} 不是支持的图片格式`); return }; if (file.size > 10 * 1024 * 1024) { ElMessage.warning(`${file.name} 超过 10MB`); return }; const key = `${Date.now()}-${Math.random()}`; photoItems.value.push({ key, file, url: URL.createObjectURL(file), source, qualityStatus: 'checking' }); checkPhoto(key) }) }
 function removePhoto(photo) { if (photo.file && photo.url) URL.revokeObjectURL(photo.url); photoItems.value = photoItems.value.filter(item => item.key !== photo.key) }
 async function toggleCamera() { if (cameraActive.value) { stopCamera(); return }; if (!navigator.mediaDevices?.getUserMedia) { ElMessage.error('当前浏览器不支持本地摄像头'); return }; try { cameraStream.value = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); cameraActive.value = true; await nextTick(); cameraVideoRef.value.srcObject = cameraStream.value; await cameraVideoRef.value.play() } catch { ElMessage.error('无法调用摄像头，请检查浏览器权限') } }
 function stopCamera() { cameraStream.value?.getTracks().forEach(track => track.stop()); cameraStream.value = null; cameraActive.value = false; if (cameraVideoRef.value) cameraVideoRef.value.srcObject = null }
 function capturePhoto() { const video = cameraVideoRef.value; if (!video?.videoWidth || photoItems.value.length >= 5) return; const canvas = document.createElement('canvas'); canvas.width = video.videoWidth; canvas.height = video.videoHeight; canvas.getContext('2d').drawImage(video, 0, 0); canvas.toBlob(blob => { if (!blob) return; const file = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' }); addFiles([file], 'camera'); ElMessage.success('已拍摄一张人脸照片') }, 'image/jpeg', 0.92) }
 
 function buildPersonFormData() { const data = new FormData(); data.append('libraryId', selectedId.value); data.append('name', personForm.name.trim()); data.append('department', personForm.department.trim()); data.append('position', personForm.position.trim()); data.append('mobile', personForm.mobile.trim()); data.append('remark', personForm.remark.trim()); if (editingPersonId.value) data.append('id', editingPersonId.value); photoItems.value.filter(item => item.id).forEach(item => data.append('retainedSampleIds', item.id)); photoItems.value.filter(item => item.file).forEach(item => { data.append('photos', item.file); data.append('photoSources', item.source) }); return data }
-async function submitPersonForm() { const valid = await personFormRef.value?.validate().catch(() => false); if (!valid || personSaving.value) return; if (!photoItems.value.length) { ElMessage.warning('请至少录入 1 张人脸照片'); return }; personSaving.value = true; try { const data = buildPersonFormData(); if (editingPersonId.value) { await updateFacePerson(data); ElMessage.success('人员信息已保存') } else { await createFacePerson(data); ElMessage.success('人员已录入') }; personDialogVisible.value = false; await refreshAfterPersonChange() } finally { personSaving.value = false } }
+async function submitPersonForm() { const valid = await personFormRef.value?.validate().catch(() => false); if (!valid || personSaving.value) return; if (!canSavePerson.value) { ElMessage.warning(faceQualityMessage.value); return }; if (!photoItems.value.length) { ElMessage.warning('请至少录入 1 张人脸照片'); return }; personSaving.value = true; try { const data = buildPersonFormData(); if (editingPersonId.value) { await updateFacePerson(data); ElMessage.success('人员信息已保存') } else { await createFacePerson(data); ElMessage.success('人员已录入') }; personDialogVisible.value = false; await refreshAfterPersonChange() } finally { personSaving.value = false } }
 async function refreshAfterPersonChange() { await refreshLibraries(); await fetchPersons() }
 function resetPersonForm() { stopCamera(); photoItems.value.forEach(photo => { if (photo.file && photo.url) URL.revokeObjectURL(photo.url) }); photoItems.value = []; editingPersonId.value = ''; resetPersonFields(); personFormRef.value?.clearValidate(); if (fileInputRef.value) fileInputRef.value.value = '' }
 
@@ -236,6 +266,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.photo-requirements{margin:12px 0 0;padding-left:20px;color:#dc5c5c;font-size:12px;line-height:1.9}.photo-card{height:auto!important;min-height:186px}.photo-quality{margin:0;padding:4px 8px;font-size:11px;color:#d97706;line-height:1.5}.photo-quality.valid{color:#059669}
 .face-hover-stat-card {
   position: relative;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
