@@ -64,7 +64,7 @@
           </el-select>
         </div>
         </div>
-          <el-button
+          <el-button v-write
             class="batch-confirm-btn"
             type="success"
             :disabled="selectedIds.length === 0"
@@ -374,7 +374,7 @@
             />
             <div class="alarm-confirmation-actions">
               <el-button size="small" @click="confirmationVisible = false">取消</el-button>
-              <el-button
+              <el-button v-write
                 type="primary"
                 size="small"
                 :loading="confirming"
@@ -399,7 +399,7 @@
                 <el-icon :size="13"><Download /></el-icon>
                 下载图片
               </el-button>
-              <el-button
+              <el-button v-write
                 type="primary"
                 size="small"
                 :disabled="selectedForm.isConfirmed"

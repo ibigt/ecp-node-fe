@@ -16,11 +16,11 @@
       <el-input v-model="keyword" clearable :prefix-icon="Search" placeholder="搜索人脸库名称或说明" @keyup.enter="fetchLibraries" @clear="fetchLibraries" />
       <div class="toolbar-actions">
         <template v-if="selectedLibrary">
-          <el-button :icon="EditPen" @click="openLibraryEdit(selectedLibrary)">修改</el-button>
-          <el-button :loading="statusLoading" @click="toggleStatus(selectedLibrary)">{{ selectedLibrary.enabled ? '停用' : '启用' }}</el-button>
-          <el-button type="danger" :icon="Delete" :loading="deleteLoading" @click="removeLibrary(selectedLibrary)">删除人脸库</el-button>
+          <el-button v-write :icon="EditPen" @click="openLibraryEdit(selectedLibrary)">修改</el-button>
+          <el-button v-write :loading="statusLoading" @click="toggleStatus(selectedLibrary)">{{ selectedLibrary.enabled ? '停用' : '启用' }}</el-button>
+          <el-button v-write type="danger" :icon="Delete" :loading="deleteLoading" @click="removeLibrary(selectedLibrary)">删除人脸库</el-button>
         </template>
-        <el-button type="primary" :icon="Plus" @click="openLibraryCreate">新建人脸库</el-button>
+        <el-button v-write type="primary" :icon="Plus" @click="openLibraryCreate">新建人脸库</el-button>
       </div>
     </div>
 
@@ -57,8 +57,8 @@
               <span>已选择 <b>{{ selectedPersonIds.length }}</b> 人</span>
             </div>
             <div class="selection-actions">
-              <el-button type="danger" :icon="Delete" :disabled="!selectedPersonIds.length" @click="deleteSelectedPersons">批量删除</el-button>
-              <el-button type="primary" :icon="UserFilled" :disabled="selectedLibrary.personCount >= 100" @click="openPersonCreate">录入人员</el-button>
+              <el-button v-write type="danger" :icon="Delete" :disabled="!selectedPersonIds.length" @click="deleteSelectedPersons">批量删除</el-button>
+              <el-button v-write type="primary" :icon="UserFilled" :disabled="selectedLibrary.personCount >= 100" @click="openPersonCreate">录入人员</el-button>
             </div>
           </div>
 
@@ -76,7 +76,7 @@
                 <template #default="{ row }">
                   <div class="person-row-actions">
                     <el-button link type="primary" :icon="View" @click="openPersonView(row)">详情</el-button>
-                    <el-button link type="primary" :icon="EditPen" @click="openPersonEdit(row)">修改</el-button>
+                    <el-button v-write link type="primary" :icon="EditPen" @click="openPersonEdit(row)">修改</el-button>
                   </div>
                 </template>
               </el-table-column>
@@ -95,7 +95,7 @@
         <el-form-item label="人脸库名称" prop="name"><el-input v-model="libraryForm.name" maxlength="128" show-word-limit placeholder="例如：园区访客人员库" /></el-form-item>
         <el-form-item label="说明" prop="description"><el-input v-model="libraryForm.description" type="textarea" :rows="4" maxlength="512" show-word-limit resize="none" placeholder="填写人脸库的使用范围" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="libraryDialogVisible = false">取消</el-button><el-button type="primary" :loading="librarySaving" @click="submitLibraryForm">保存</el-button></template>
+      <template #footer><el-button @click="libraryDialogVisible = false">取消</el-button><el-button v-write type="primary" :loading="librarySaving" @click="submitLibraryForm">保存</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="personDialogVisible" :title="editingPersonId ? '修改人员' : '录入人员'" width="1060px" class="person-dialog" modal-class="person-dialog-overlay" align-center destroy-on-close :close-on-click-modal="false" @closed="resetPersonForm">
@@ -128,12 +128,12 @@
           </ol>
         </section>
       </div>
-      <template #footer><el-button @click="personDialogVisible = false">取消</el-button><el-button type="primary" :loading="personSaving" :disabled="!canSavePerson" @click="submitPersonForm">保存人员</el-button></template>
+      <template #footer><el-button @click="personDialogVisible = false">取消</el-button><el-button v-write type="primary" :loading="personSaving" :disabled="!canSavePerson" @click="submitPersonForm">保存人员</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="personViewVisible" title="人员详情" width="760px" destroy-on-close>
       <div v-if="viewDetail.person" class="person-view"><div class="view-info"><div><span>姓名</span><strong>{{ viewDetail.person.name }}</strong></div><div><span>部门/住址</span><strong>{{ viewDetail.person.department || '未配置' }}</strong></div><div><span>岗位</span><strong>{{ viewDetail.person.position || '未配置' }}</strong></div><div><span>手机号</span><strong>{{ viewDetail.person.mobile || '未配置' }}</strong></div><div class="wide"><span>备注</span><strong>{{ viewDetail.person.remark || '无' }}</strong></div></div><div class="view-photo-title">已录入照片（{{ viewDetail.samples.length }}）</div><div class="view-photo-grid"><el-image v-for="sample in viewDetail.samples" :key="sample.id" :src="sample.thumbnailUrl" fit="cover" @click="previewOriginal(sample)" /></div></div>
-      <template #footer><el-button @click="personViewVisible = false">关闭</el-button><el-button type="primary" @click="editFromView">修改</el-button></template>
+      <template #footer><el-button @click="personViewVisible = false">关闭</el-button><el-button v-write type="primary" @click="editFromView">修改</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="imagePreviewVisible" title="人脸照片" width="min(760px, 90vw)" destroy-on-close @closed="releasePreview"><div v-loading="imagePreviewLoading" class="image-preview"><img v-if="imagePreviewUrl" :src="imagePreviewUrl" alt="人脸照片原图"></div></el-dialog>

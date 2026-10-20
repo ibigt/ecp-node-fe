@@ -1,3 +1,4 @@
+import { canWrite, isReadRequest, accountRole } from '@/utils/permissions'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -13,6 +14,10 @@ let is401ModalShow = false
 // 请求拦截器
 service.interceptors.request.use(
   config => {
+    if (config.url !== '/api/system/login' && !canWrite() && !isReadRequest(config.url, config.method)) {
+      ElMessage.warning('访客仅可查看，无操作权限')
+      return Promise.reject(new Error('访客仅可查看，无操作权限'))
+    }
     let token = localStorage.getItem('modelCenter_token') || ''
 
     token = token.trim()
@@ -49,6 +54,7 @@ service.interceptors.response.use(
   },
   error => {
     const status = error.response?.status
+    if (status === 403) accountRole.value = 'Guest'
 
     if (status === 401) {
       // 防止重复弹窗

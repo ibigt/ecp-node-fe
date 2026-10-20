@@ -19,7 +19,7 @@
               离线缓存模式
             </el-tag>
           </div>
-          <el-button
+          <el-button v-write
             size="small"
             :type="linkConnected ? 'danger' : 'primary'"
             style="min-width: 96px"
@@ -50,7 +50,7 @@
             >
               {{ localRecords }} 条记录
             </div>
-            <el-button size="small" style="width: 100%; margin-top: 8px" :disabled="localRecords === 0" @click="clearCacheQueue">
+            <el-button v-write size="small" style="width: 100%; margin-top: 8px" :disabled="localRecords === 0" @click="clearCacheQueue">
               清空本地队列
             </el-button>
           </div>

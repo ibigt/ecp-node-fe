@@ -193,14 +193,14 @@
               </button>
             </div>
 
-            <form class="chat-input-row" @submit.prevent="handleInputSubmit">
+            <form v-write class="chat-input-row" @submit.prevent="handleInputSubmit">
               <el-input
                 v-model="userPrompt"
                 :placeholder="inputPlaceholder"
                 :disabled="isBotResponding || (chatMode === 'guard' && isGuardRunning)"
                 style="flex: 1"
               />
-              <el-button
+              <el-button v-write
                 v-if="chatMode === 'instant'"
                 type="primary"
                 native-type="submit"
@@ -208,7 +208,7 @@
               >
                 <el-icon><Promotion /></el-icon>
               </el-button>
-              <el-button
+              <el-button v-write
                 v-else
                 :type="isGuardRunning ? 'danger' : 'primary'"
                 native-type="submit"

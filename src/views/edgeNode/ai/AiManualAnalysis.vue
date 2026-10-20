@@ -9,7 +9,7 @@
             </el-icon>
             媒体导入与预览
           </div>
-          <el-button
+          <el-button v-write
             v-if="media"
             size="small"
             :disabled="isAnalyzing"
@@ -30,7 +30,7 @@
           @change="handleMediaChange"
         />
 
-        <button
+        <button v-write
           v-if="!media"
           type="button"
           class="upload-zone"
@@ -150,7 +150,7 @@
           <el-icon :size="14"><Warning /></el-icon>
           {{ analysisError }}
         </div>
-        <el-button
+        <el-button v-write
           type="primary"
           class="start-btn"
           :loading="isAnalyzing"

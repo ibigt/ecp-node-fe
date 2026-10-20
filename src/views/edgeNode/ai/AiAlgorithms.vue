@@ -44,7 +44,7 @@
           <el-icon><Refresh /></el-icon>
           清除筛选
         </el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateModal">配置新绑定</el-button>
+        <el-button v-write type="primary" :icon="Plus" @click="openCreateModal">配置新绑定</el-button>
       </div>
     </div>
 
@@ -65,7 +65,7 @@
           <div class="binding-card-body">
             <div class="binding-card-header">
               <div class="binding-title-group">
-                <el-switch
+                <el-switch v-write
                   :model-value="binding.enabled"
                   @change="() => toggleBinding(binding)"
                 />
@@ -79,8 +79,9 @@
                   <span class="opt-status-dot"></span>
                   {{ binding.enabled ? '运行中' : '已停用' }}
                 </span>
-                <el-button type="primary" link @click="openEditModal(binding)">编辑</el-button>
-                <el-button type="danger" link @click="deleteBinding(binding)">删除</el-button>
+                <el-button v-if="readOnly" type="primary" link @click="openEditModal(binding)">详情</el-button>
+                <el-button v-write type="primary" link @click="openEditModal(binding)">编辑</el-button>
+                <el-button v-write type="danger" link @click="deleteBinding(binding)">删除</el-button>
               </div>
             </div>
             <div class="binding-card-content">
@@ -141,7 +142,7 @@
     <el-dialog
       v-model="modalVisible"
       class="binding-dialog"
-      :title="draft.id ? '编辑算法绑定方案' : '新建算法绑定方案'"
+      :title="readOnly ? '算法绑定方案详情' : (draft.id ? '编辑算法绑定方案' : '新建算法绑定方案')"
       width="1060px"
       top="6vh"
       destroy-on-close
@@ -164,7 +165,7 @@
       </div>
 
       <div v-if="wizardStep === 0" class="wizard-pane">
-        <el-form label-position="top">
+        <el-form :disabled="readOnly" label-position="top">
           <el-form-item label="绑定方案名称" required>
             <el-input
               v-model="draft.name"
@@ -191,7 +192,7 @@
               class="camera-option"
               :class="{ selected: draft.cameraIds.includes(camera.id) }"
             >
-              <el-checkbox
+              <el-checkbox :disabled="readOnly"
                 :model-value="draft.cameraIds.includes(camera.id)"
                 @change="() => toggleSelection('cameraIds', camera.id)"
               />
@@ -223,7 +224,7 @@
               class="option-card"
               :class="{ selected: draft.algorithmIds.includes(algorithm.id) }"
             >
-              <el-checkbox
+              <el-checkbox :disabled="readOnly"
                 :model-value="draft.algorithmIds.includes(algorithm.id)"
                 @change="() => toggleSelection('algorithmIds', algorithm.id)"
               />
@@ -250,7 +251,7 @@
               class="face-library-option"
               :class="{ selected: draft.faceLibraryIds.includes(library.id) }"
             >
-              <el-checkbox
+              <el-checkbox :disabled="readOnly"
                 :model-value="draft.faceLibraryIds.includes(library.id)"
                 @change="() => toggleSelection('faceLibraryIds', library.id)"
               />
@@ -318,6 +319,7 @@
               </div>
               <PolygonFenceEditor
                 :model-value="activeFence.points"
+                :readonly="readOnly"
                 :stream-url="activeCameraStreamUrl"
                 @update:model-value="updateActiveFencePoints"
               />
@@ -332,13 +334,13 @@
             <el-icon :size="16" style="color: #2563eb"><Clock /></el-icon>
             告警时序
           </div>
-          <el-form label-position="top">
+          <el-form :disabled="readOnly" label-position="top">
             <div class="policy-grid">
               <el-form-item>
                 <template #label>
                   <div class="duration-setting-label">
                     <span>连续满足时长（秒）</span>
-                    <el-switch
+                    <el-switch :disabled="readOnly"
                       v-model="draft.timing.continuousConfirmationEnabled"
                       inline-prompt
                       active-text="开"
@@ -350,7 +352,7 @@
                 <el-input-number
                   v-model="draft.timing.confirmDurationSeconds"
                   :min="0"
-                  :disabled="!draft.timing.continuousConfirmationEnabled"
+                  :disabled="readOnly || !draft.timing.continuousConfirmationEnabled"
                   controls-position="right"
                   style="width: 100%"
                 />
@@ -385,7 +387,7 @@
                 <label
                   class="radio-card"
                   :class="{ selected: draft.timing.repeatMode === 'periodic' }"
-                  @click="draft.timing.repeatMode = 'periodic'"
+                  @click="!readOnly && (draft.timing.repeatMode = 'periodic')"
                 >
                   <el-radio v-model="draft.timing.repeatMode" value="periodic">按周期重复提醒</el-radio>
                   <small>周期到期后重新计时，满足持续时长后再次报警。</small>
@@ -393,7 +395,7 @@
                 <label
                   class="radio-card"
                   :class="{ selected: draft.timing.repeatMode === 'once' }"
-                  @click="draft.timing.repeatMode = 'once'"
+                  @click="!readOnly && (draft.timing.repeatMode = 'once')"
                 >
                   <el-radio v-model="draft.timing.repeatMode" value="once">仅首次报警</el-radio>
                   <small>同一目标达到持续时长后报警一次，消失解除后重新武装。</small>
@@ -419,10 +421,10 @@
       </div>
 
       <template #footer>
-        <el-button @click="modalVisible = false">取消</el-button>
+        <el-button @click="modalVisible = false">{{ readOnly ? '关闭' : '取消' }}</el-button>
         <el-button v-if="wizardStep > 0" @click="wizardStep -= 1">上一步</el-button>
         <el-button v-if="wizardStep < 3" type="primary" @click="handleNext">下一步</el-button>
-        <el-button v-else type="primary" :loading="saving" @click="handleSave">保存绑定方案</el-button>
+        <el-button v-write v-else type="primary" :loading="saving" @click="handleSave">保存绑定方案</el-button>
       </template>
     </el-dialog>
   </div>
@@ -442,6 +444,7 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PolygonFenceEditor from '@/components/PolygonFenceEditor.vue'
+import { canWrite } from '@/utils/permissions'
 import {
   getBindingAlgorithmOptions,
   getBindingCameraOptions,
@@ -486,6 +489,7 @@ const faceLibrariesLoading = ref(false)
 const listLoading = ref(false)
 const saving = ref(false)
 const pagination = ref({ current: 1, size: 10, total: 0 })
+const readOnly = computed(() => !canWrite())
 const modalVisible = ref(false)
 const wizardStep = ref(0)
 const draft = ref(createEmptyDraft())
@@ -676,6 +680,7 @@ function openEditModal(binding) {
 }
 
 function toggleSelection(field, id) {
+  if (readOnly.value) return
   const current = draft.value[field] || []
   draft.value[field] = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
   if (field === 'algorithmIds' && !draft.value.algorithmIds.some((algorithmId) => isFaceAlgorithm(getAlgorithm(algorithmId)))) {
@@ -750,6 +755,7 @@ function isFenceComplete(fence) {
 }
 
 function updateActiveFencePoints(points) {
+  if (readOnly.value) return
   if (activeFence.value) activeFence.value.points = points
 }
 
@@ -873,6 +879,7 @@ function validateDraft(candidate) {
 }
 
 function handleNext() {
+  if (readOnly.value) { wizardStep.value = Math.min(3, wizardStep.value + 1); return }
   const errors = getStepErrors()
   if (errors.length) {
     ElMessage.warning(errors[0])
@@ -883,6 +890,7 @@ function handleNext() {
 }
 
 async function handleSave() {
+  if (readOnly.value) return
   const result = validateDraft(draft.value)
   if (result.errors.length) {
     ElMessage.warning(result.errors[0])

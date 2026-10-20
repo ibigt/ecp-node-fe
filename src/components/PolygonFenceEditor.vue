@@ -25,7 +25,7 @@
           <circle :cx="point[0]" :cy="point[1]" r="0.009" fill="#fff" stroke="#2563eb" stroke-width="0.004" />
         </g>
       </svg>
-      <div v-if="points.length === 0" class="fence-guide">点击画面添加围栏顶点</div>
+      <div v-if="points.length === 0" class="fence-guide">{{ readonly ? '暂无围栏点位' : '点击画面添加围栏顶点' }}</div>
     </div>
     <div class="fence-toolbar">
       <span class="fence-status" :class="{ complete: points.length >= 3 }">
@@ -34,10 +34,10 @@
       </span>
       <div class="fence-actions">
         <el-button size="small" text @click="showPointData = !showPointData">
-          {{ showPointData ? '收起点位' : '编辑点位' }}
+          {{ showPointData ? '收起点位' : (readonly ? '查看点位' : '编辑点位') }}
         </el-button>
-        <el-button size="small" text :disabled="points.length === 0" @click="undo">撤销</el-button>
-        <el-button size="small" text type="danger" :disabled="points.length === 0" @click="clear">清空</el-button>
+        <el-button v-if="!readonly" size="small" text :disabled="points.length === 0" @click="undo">撤销</el-button>
+        <el-button v-if="!readonly" size="small" text type="danger" :disabled="points.length === 0" @click="clear">清空</el-button>
       </div>
     </div>
     <div v-if="showPointData" class="point-data-panel" :class="{ invalid: pointTextError }">
@@ -47,6 +47,7 @@
       </div>
       <el-input
         v-model="pointText"
+        :readonly="readonly"
         type="textarea"
         :autosize="{ minRows: 4, maxRows: 6 }"
         resize="vertical"
@@ -57,7 +58,7 @@
         @blur="finishPointTextEditing"
       />
       <div class="point-data-message" :class="{ error: pointTextError }">
-        {{ pointTextError || '有效 JSON 坐标会立即同步到围栏画面。' }}
+        {{ pointTextError || (readonly ? '当前为只读模式，点位不可修改。' : '有效 JSON 坐标会立即同步到围栏画面。') }}
       </div>
     </div>
   </div>
@@ -69,6 +70,7 @@ import { computed, ref, watch } from 'vue'
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   streamUrl: { type: String, default: '' },
+  readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -128,6 +130,7 @@ function parsePointText(value) {
 }
 
 function handlePointTextInput(value) {
+  if (props.readonly) return
   try {
     const nextPoints = parsePointText(value)
     pointTextError.value = ''
@@ -143,6 +146,7 @@ function finishPointTextEditing() {
 }
 
 function addPoint(event) {
+  if (props.readonly) return
   const rect = canvasRef.value?.getBoundingClientRect()
   if (!rect?.width || !rect?.height || points.value.length >= 64) return
   const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
@@ -154,11 +158,13 @@ function addPoint(event) {
 }
 
 function undo(event) {
+  if (props.readonly) return
   event.stopPropagation()
   emit('update:modelValue', points.value.slice(0, -1))
 }
 
 function clear(event) {
+  if (props.readonly) return
   event.stopPropagation()
   emit('update:modelValue', [])
 }

@@ -36,7 +36,7 @@
       </div>
       <div class="header-actions">
         <el-button v-if="hasActiveFilters" @click="clearFilters">清除筛选</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreateModal">新增视频终端</el-button>
+        <el-button v-write type="primary" :icon="Plus" @click="openCreateModal">新增视频终端</el-button>
       </div>
     </div>
 
@@ -90,8 +90,8 @@
           <template #default="{ row }">
             <div class="action-buttons">
               <el-button type="primary" link @click="openDetails(row)">详情</el-button>
-              <el-button type="primary" link @click="openEditModal(row)">修改</el-button>
-              <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
+              <el-button v-write type="primary" link @click="openEditModal(row)">修改</el-button>
+              <el-button v-write type="danger" link @click="handleDelete(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -186,7 +186,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showCreateModal = false">取消</el-button>
-        <el-button type="primary" :icon="Plus" :loading="loading" @click="handleCreateSubmit">
+        <el-button v-write type="primary" :icon="Plus" :loading="loading" @click="handleCreateSubmit">
           {{ editingCameraId ? '保存修改' : '保存视频终端' }}
         </el-button>
       </template>

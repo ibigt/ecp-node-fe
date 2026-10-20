@@ -1,3 +1,4 @@
+import { writeAccessDirective, refreshPermissions } from '@/utils/permissions'
 import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
@@ -18,6 +19,8 @@ if (typeof document !== 'undefined') {
 }
 
 const app = createApp(App)
+app.directive('write', writeAccessDirective)
+window.addEventListener('focus', refreshPermissions)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 app.mount('#cloud-platform-root')

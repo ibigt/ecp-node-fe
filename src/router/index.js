@@ -1,3 +1,4 @@
+import { refreshPermissions, canWrite } from '@/utils/permissions'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { getToken } from '@/utils/userManager'
@@ -50,7 +51,7 @@ const routes = [
         path: 'ai/analysis',
         name: 'AiManualAnalysis',
         component: () => import('../views/edgeNode/ai/AiManualAnalysis.vue'),
-        meta: { title: '手动解析', breadcrumb: [{ label: 'AI管理' }, { label: '手动解析' }] },
+        meta: { requiresAdmin: true, title: '手动解析', breadcrumb: [{ label: 'AI管理' }, { label: '手动解析' }] },
       },
       {
         path: 'ai/face-libraries',
@@ -153,7 +154,7 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const token = getToken()
   const isPublic = to.meta.public === true
 
@@ -174,6 +175,9 @@ router.beforeEach((to, from, next) => {
     return
   }
 
+  await refreshPermissions()
+  if (!getToken()) { next({ path: '/login' }); return }
+  if (to.meta.requiresAdmin && !canWrite()) { next('/ai/algorithms'); return }
   next()
 })
 

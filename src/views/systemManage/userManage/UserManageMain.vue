@@ -3,7 +3,7 @@
     <div class="search-bar">
       <div class="search-wrap"></div>
       <div class="header-actions">
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">创建网关子账户</el-button>
+        <el-button v-write type="primary" :icon="Plus" @click="openCreateDialog">创建网关子账户</el-button>
       </div>
     </div>
 
@@ -28,7 +28,7 @@
         </el-table-column>
         <el-table-column label="账户状态" min-width="110">
           <template #default="{ row }">
-            <el-switch
+            <el-switch v-write
               :model-value="row.status === 'active'"
               :disabled="row.username === 'admin' || togglingId === row.id"
               @change="(v) => handleToggleStatus(row, v)"
@@ -43,10 +43,10 @@
         <el-table-column label="操作" width="100" align="right" fixed="right">
           <template #default="{ row }">
             <div class="action-buttons">
-              <el-button type="primary" link @click="openEditUser(row)">
+              <el-button v-write type="primary" link @click="openEditUser(row)">
                 <el-icon><Edit /></el-icon>
               </el-button>
-              <el-button
+              <el-button v-write
                 type="danger"
                 link
                 :disabled="row.username === 'admin'"
@@ -68,7 +68,7 @@
       @closed="resetCreateForm"
     >
       <p class="create-desc">
-        为边缘网关创建子账户，可指定角色权限与联系邮箱。创建后子账户可使用用户名与初始密码登录系统。
+        为边缘网关创建子账户，可指定角色权限与联系邮箱。管理员仅限我方运维人员，客户运维人员请选择访客。创建后子账户可使用用户名与初始密码登录系统。
       </p>
 
       <el-form label-position="top" @submit.prevent="handleAddUser">
@@ -85,9 +85,8 @@
         </el-form-item>
         <el-form-item label="指定角色权限">
           <el-select v-model="createForm.role" style="width: 100%">
-            <el-option value="管理员 (Admin)" label="管理员 (拥有完全配置读写指令权限)" />
-            <el-option value="操作员 (Operator)" label="操作员 (支持设备数据控制与核销告警)" />
-            <el-option value="只读访客 (Guest)" label="只读访客 (仅支持大屏数据查看与只读检索)" />
+            <el-option value="管理员" label="管理员（全局操作权限，仅限我方运维人员）" />
+            <el-option value="访客" label="访客（全局仅查看，供客户运维人员使用）" />
           </el-select>
         </el-form-item>
         <el-form-item label="联系人电子邮箱">
@@ -97,7 +96,7 @@
 
       <template #footer>
         <el-button @click="showCreateDialog = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleAddUser">确认创建账户</el-button>
+        <el-button v-write type="primary" :loading="submitting" @click="handleAddUser">确认创建账户</el-button>
       </template>
     </el-dialog>
 
@@ -108,9 +107,8 @@
         </el-form-item>
         <el-form-item label="指定角色权限">
           <el-select v-model="editForm.role" style="width: 100%">
-            <el-option value="管理员 (Admin)" label="管理员 (拥有完全配置读写指令权限)" />
-            <el-option value="操作员 (Operator)" label="操作员 (支持设备数据控制与核销告警)" />
-            <el-option value="只读访客 (Guest)" label="只读访客 (仅支持大屏数据查看与只读检索)" />
+            <el-option value="管理员" label="管理员（全局操作权限，仅限我方运维人员）" />
+            <el-option value="访客" label="访客（全局仅查看，供客户运维人员使用）" />
           </el-select>
         </el-form-item>
         <el-form-item label="联系人电子邮箱">
@@ -122,7 +120,7 @@
       </el-form>
       <template #footer>
         <el-button @click="editDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editing" @click="handleEditUser">保存修改</el-button>
+        <el-button v-write type="primary" :loading="editing" @click="handleEditUser">保存修改</el-button>
       </template>
     </el-dialog>
   </div>
@@ -130,6 +128,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { refreshPermissions } from '@/utils/permissions'
 import { Plus, Delete, Edit } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useTableHeight } from '@/utils/useTableHeight'
@@ -153,7 +152,7 @@ const showCreateDialog = ref(false)
 const createForm = ref({
   username: '',
   password: '',
-  role: '操作员 (Operator)',
+  role: '访客',
   email: '',
 })
 
@@ -162,7 +161,7 @@ const editing = ref(false)
 const editForm = ref({
   id: '',
   username: '',
-  role: '操作员 (Operator)',
+  role: '访客',
   email: '',
   status: 'active',
   regDate: '',
@@ -177,7 +176,7 @@ function resetCreateForm() {
   createForm.value = {
     username: '',
     password: '',
-    role: '操作员 (Operator)',
+    role: '访客',
     email: '',
   }
 }
@@ -213,6 +212,7 @@ async function handleEditUser() {
     editDialogVisible.value = false
     ElMessage.success('账户信息已更新')
     await fetchUsers()
+    await refreshPermissions()
   } catch {
     /* request 拦截器已提示 */
   } finally {

@@ -76,3 +76,6 @@ body {
   margin-top: auto;
   flex-shrink: 0;
 }
+
+/* All mutating controls opt into the shared role gate. */
+[data-write-denied] { display: none !important; }

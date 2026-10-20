@@ -40,8 +40,8 @@
           <el-table-column label="操作" width="180" align="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="openDetail(row)">详情</el-button>
-              <el-button type="primary" link @click="openInvoke(row)">推理</el-button>
-              <el-button type="danger" link @click="handleDelete(row)">删除</el-button>
+              <el-button v-write type="primary" link @click="openInvoke(row)">推理</el-button>
+              <el-button v-write type="danger" link @click="handleDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -87,7 +87,7 @@
 
         <p v-if="fileError" class="upload-error">{{ fileError }}</p>
 
-        <el-button
+        <el-button v-write
           type="primary"
           class="deploy-btn"
           :loading="uploading"
@@ -131,7 +131,7 @@
       <pre v-if="invokeResultText" class="invoke-raw">{{ invokeResultText }}</pre>
       <template #footer>
         <el-button @click="invokeVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="invoking" :disabled="!invokeFile || invoking" @click="handleInvoke">
+        <el-button v-write type="primary" :loading="invoking" :disabled="!invokeFile || invoking" @click="handleInvoke">
           {{ invoking ? '推理中...' : '开始推理' }}
         </el-button>
       </template>

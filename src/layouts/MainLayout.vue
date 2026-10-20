@@ -195,6 +195,7 @@ import {
 import { useEdgeNodeStore } from '@/composables/useEdgeNodeStore'
 import { mergeBreadcrumbWithSidebarHead, resolveSidebarMenuLeaf } from '@/utils/sidebarBreadcrumb'
 import { resolveDisplayMenus } from '@/utils/resolveDisplayMenus'
+import { accountRole, canWrite } from '@/utils/permissions'
 import {
   clearUserData,
   logout,
@@ -243,7 +244,14 @@ const deviceTemperature = computed(() => {
 
 let clockTimer = null
 
-const displayMenus = ref(resolveDisplayMenus())
+const allMenus = ref(resolveDisplayMenus())
+const displayMenus = computed(() => allMenus.value.map(menu => ({
+  ...menu,
+  ...(menu.children ? { children: menu.children.filter(child => child.path !== '/ai/analysis' || canWrite()) } : {}),
+})).filter(menu => menu.path !== '/ai/analysis' || canWrite()))
+watch(accountRole, () => {
+  if (!canWrite() && route.path === '/ai/analysis') router.replace('/ai/algorithms')
+})
 
 const sidebarCollapsed = ref(localStorage.getItem('sidebarCollapsed') === 'true')
 
@@ -331,7 +339,7 @@ function onDocMouseDown(e) {
 }
 
 function refreshDisplayMenus() {
-  displayMenus.value = resolveDisplayMenus()
+  allMenus.value = resolveDisplayMenus()
 }
 
 onMounted(() => {

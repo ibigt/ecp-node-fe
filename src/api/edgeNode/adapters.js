@@ -1168,14 +1168,16 @@ export function toViewNvrRecording(record, source, channel, index = 0) {
 }
 
 const USER_ROLE_LABELS = {
-  Admin: '管理员 (Admin)',
-  Operator: '操作员 (Operator)',
-  Guest: '只读访客 (Guest)',
+  Admin: '管理员',
+  Operator: '访客',
+  Guest: '访客',
 }
 
 const USER_ROLE_VALUES = {
   '管理员 (Admin)': 'Admin',
-  '操作员 (Operator)': 'Operator',
+  '管理员': 'Admin',
+  '访客': 'Guest',
+  '操作员 (Operator)': 'Guest',
   '只读访客 (Guest)': 'Guest',
 }
 
@@ -1195,7 +1197,7 @@ export function toViewUserAccount(user) {
   return {
     id: user.id,
     username: user.username,
-    role: USER_ROLE_LABELS[user.role] || user.role,
+    role: USER_ROLE_LABELS[user.role] || '访客',
     email: user.email || '无',
     status: toViewUserStatus(user.status),
     regDate: user.regDate || '-',

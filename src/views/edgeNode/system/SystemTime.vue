@@ -47,7 +47,7 @@
                   value-format="YYYY-MM-DDTHH:mm"
                   style="flex: 1"
                 />
-                <el-button type="default" size="small" :disabled="!manualDateTime" @click="handleSaveTimeSettings">
+                <el-button v-write type="default" size="small" :disabled="!manualDateTime" @click="handleSaveTimeSettings">
                   同步电脑时钟
                 </el-button>
               </div>
@@ -62,7 +62,7 @@
               <el-input v-model="ntpServer" placeholder="ntp.aliyun.com" />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="isNtpValidating" @click="handleSaveTimeSettings">
+              <el-button v-write type="primary" :loading="isNtpValidating" @click="handleSaveTimeSettings">
                 {{ isNtpValidating ? '网络校验中...' : '保存对时配置' }}
               </el-button>
             </el-form-item>

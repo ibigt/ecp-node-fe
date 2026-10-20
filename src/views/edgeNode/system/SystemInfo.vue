@@ -36,7 +36,7 @@
         </div>
 
         <div class="panel-footer">
-          <el-button type="default" size="small" :icon="Key" @click="openAuthModal">
+          <el-button v-write type="default" size="small" :icon="Key" @click="openAuthModal">
             设备商业授权激活
           </el-button>
         </div>
@@ -58,7 +58,7 @@
           <span class="ota-dropzone-sub">支持最大 512MB 二进制文件</span>
         </div>
 
-        <el-button type="primary" style="width: 100%; margin-top: auto" @click="handleOta">
+        <el-button v-write type="primary" style="width: 100%; margin-top: auto" @click="handleOta">
           校验并启动 OTA 升级
         </el-button>
       </div>
@@ -81,7 +81,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showAuthModal = false">取消</el-button>
-        <el-button type="primary" @click="handleAuthSubmit">确认授权</el-button>
+        <el-button v-write type="primary" @click="handleAuthSubmit">确认授权</el-button>
       </template>
     </el-dialog>
   </div>

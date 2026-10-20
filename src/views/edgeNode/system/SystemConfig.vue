@@ -22,7 +22,7 @@
               <span class="switch-block-title">事件录像本地存储</span>
               <span class="switch-block-desc">开启后，AI告警触发的帧片段会自动保存为 mp4 录像</span>
             </div>
-            <el-switch :model-value="isRecord === 1" @change="(v) => (isRecord = v ? 1 : 0)" />
+            <el-switch v-write :model-value="isRecord === 1" @change="(v) => (isRecord = v ? 1 : 0)" />
           </div>
 
           <div class="switch-block">
@@ -30,7 +30,7 @@
               <span class="switch-block-title">断网续传机制</span>
               <span class="switch-block-desc">网络异常断开时，缓存分析结果，待网络恢复自动上报</span>
             </div>
-            <el-switch :model-value="isResumeTransfer === 1" @change="(v) => (isResumeTransfer = v ? 1 : 0)" />
+            <el-switch v-write :model-value="isResumeTransfer === 1" @change="(v) => (isResumeTransfer = v ? 1 : 0)" />
           </div>
 
           <el-form-item label="事件录像本地存储时长 (天)">
@@ -41,7 +41,7 @@
           </el-form-item>
 
           <el-form-item>
-            <el-button type="primary" size="small" native-type="submit">保存存储配置</el-button>
+            <el-button v-write type="primary" size="small" native-type="submit">保存存储配置</el-button>
           </el-form-item>
         </el-form>
 
@@ -51,11 +51,11 @@
           <div class="maint-title">设备管理与备份维护</div>
           <div class="maint-grid">
             <el-button type="default" size="small" @click="handleBackup">备份 SQLite 数据库</el-button>
-            <el-button type="default" size="small" @click="handleRestore">恢复参数配置文件</el-button>
+            <el-button v-write type="default" size="small" @click="handleRestore">恢复参数配置文件</el-button>
           </div>
           <div class="maint-actions">
-            <el-button type="danger" size="small" style="flex: 1" @click="handleReboot">重启网关设备</el-button>
-            <el-button type="danger" plain size="small" style="flex: 1" @click="handleFactoryReset">
+            <el-button v-write type="danger" size="small" style="flex: 1" @click="handleReboot">重启网关设备</el-button>
+            <el-button v-write type="danger" plain size="small" style="flex: 1" @click="handleFactoryReset">
               恢复出厂设置
             </el-button>
           </div>
