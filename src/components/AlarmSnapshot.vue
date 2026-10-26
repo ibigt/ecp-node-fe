@@ -15,9 +15,10 @@
   >
     <div class="alarm-snapshot__stage" :style="stageStyle">
     <img
+      v-if="displaySrc"
       ref="imageEl"
       class="alarm-snapshot__image"
-      :src="src"
+      :src="displaySrc"
       :alt="alt"
       :loading="lazy ? 'lazy' : 'eager'"
       decoding="async"
@@ -80,6 +81,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useAuthenticatedImage } from '@/composables/useAuthenticatedImage'
 
 const emit = defineEmits(['zoomChange'])
 
@@ -120,6 +122,7 @@ const LABEL_FONT_RATIO = 52
 
 const imageEl = ref(null)
 const viewportEl = ref(null)
+const displaySrc = useAuthenticatedImage(() => props.src, () => props.lazy, viewportEl)
 const scale = ref(1)
 const translateX = ref(0)
 const translateY = ref(0)
